@@ -48,10 +48,11 @@ function collection(count, loginSucceeds = true, development = true) {
           useCallback: (fn) => fn,
           useEffect: () => {},
           useRef: (current) => (refs[refIndex++] ??= { current }),
+          useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
           useState(initial) {
             const index = stateIndex++;
 
-            if (index === 5) initial = true;
+            if (index === 3) initial = true;
             if (!(index in states)) states[index] = initial;
 
             return [
@@ -81,10 +82,10 @@ function collection(count, loginSucceeds = true, development = true) {
     },
   });
 
-  const render = () => {
+  const render = (shareOnly = false) => {
     stateIndex = refIndex = 0;
 
-    return exports.CollectionProvider({ children: null }).props.value;
+    return exports.CollectionProvider({ children: null, shareOnly }).props.value;
   };
   const state = render();
 
@@ -95,14 +96,14 @@ test('profile-wide development Pro is account-scoped, reversible and never persi
   for (const development of [false, true]) {
     const app = collection(10, true, development);
 
-    app.states[4] = { uid: 'one' };
+    app.states[2] = { uid: 'one' };
     app.render().setDevPro(true);
     assert.equal(app.render().pro, development);
     assert.equal(app.render().devPro, development);
     assert.equal(app.writes.length, 0);
-    app.states[4] = { uid: 'two' };
+    app.states[2] = { uid: 'two' };
     assert.equal(app.render().pro, false);
-    app.states[4] = { uid: 'one' };
+    app.states[2] = { uid: 'one' };
     app.render().setDevPro(false);
     assert.equal(app.render().pro, false);
   }
@@ -111,7 +112,7 @@ test('profile-wide development Pro is account-scoped, reversible and never persi
 test('real membership updates the whole profile independently of development preview', () => {
   const app = collection(10, true, false);
 
-  app.states[4] = { uid: 'one' };
+  app.states[2] = { uid: 'one' };
   app.render().setMembership({ uid: 'one', active: true });
   assert.equal(app.render().pro, true);
   app.render().setMembership({ uid: 'one', active: false });
@@ -163,4 +164,21 @@ test('cancelled login never enables sync or writes collection data', async () =>
 
   await state.signIn();
   assert.equal(writes.length, 0);
+});
+
+test('a share window and the main app use the same collection write queue', async () => {
+  const { state, render, writes } = collection(0);
+  const share = render(true);
+
+  await Promise.all([
+    state.save({ id: 'main', type: 'note' }),
+    share.save({ id: 'share', type: 'note', folderId: 'chosen-folder' }),
+  ]);
+
+  assert.deepEqual(
+    writes[1].items.map((item) => item.id),
+    ['share', 'main'],
+  );
+  assert.equal(render().data.items[0].folderId, 'chosen-folder');
+  assert.equal(render(true).data, render().data);
 });

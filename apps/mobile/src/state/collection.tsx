@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
@@ -12,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
+import AndroidLaunch from '../../modules/anything-launch';
 import type { SavedItem } from '../shared/types';
 import { startCollectionSync } from '../shared/utils/cloudSync';
 import { createQuickCaptures } from '../shared/utils/quickCapture';
@@ -34,13 +36,35 @@ import {
 } from '../utils/collection-data';
 
 const KEY = 'anything_native_v2';
+const current = { current: empty };
+const writes = { current: Promise.resolve() };
+const sync: { current: ReturnType<typeof startCollectionSync> | null } = { current: null };
+const collectionListeners = new Set<() => void>();
+let hydrated = false;
 
-function useCollectionState() {
+function subscribeCollection(listener: () => void) {
+  collectionListeners.add(listener);
+
+  return () => collectionListeners.delete(listener);
+}
+
+const collectionSnapshot = () => (hydrated ? current.current : null);
+
+function publishCollection(data: CollectionData) {
+  current.current = data;
+  hydrated = true;
+  collectionListeners.forEach((listener) => listener());
+}
+
+function useCollectionState(shareOnly: boolean) {
   const system = useColorScheme();
-  const [data, setData] = useState<CollectionData>(empty);
-  const current = useRef(data);
-  const writes = useRef(Promise.resolve());
-  const [ready, setReady] = useState(false);
+  const snapshot = useSyncExternalStore(
+    subscribeCollection,
+    collectionSnapshot,
+    collectionSnapshot,
+  );
+  const data = snapshot ?? empty;
+  const ready = snapshot !== null;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [user, setUser] = useState<User | null>(null);
@@ -55,7 +79,6 @@ function useCollectionState() {
   const [devProUid, setDevProUid] = useState<string | null>(null);
   const [status, setStatus] = useState('local');
   const [attempt, setAttempt] = useState(0);
-  const sync = useRef<ReturnType<typeof startCollectionSync> | null>(null);
   const uid = user?.uid || '';
   const enabled = !!uid && data.syncUid === uid;
   const dark = data.theme === 'dark' || (data.theme === 'system' && system === 'dark');
@@ -80,8 +103,7 @@ function useCollectionState() {
           } catch {
             // Animation preparation must not prevent publishing an already persisted collection.
           }
-          current.current = next;
-          setData(next);
+          publishCollection(next);
           if (next.items !== previous.items || next.folders !== previous.folders) {
             sync.current?.update(next);
           }
@@ -100,22 +122,25 @@ function useCollectionState() {
     [],
   );
   const reload = useCallback(async () => {
+    const task = writes.current
+      .catch(() => {})
+      .then(async () => {
+        const raw = await loadText(AsyncStorage, KEY);
+        const parsed = raw
+          ? validateCollection(JSON.parse(raw))
+          : { ...empty, folders: DEFAULT_FOLDERS };
+        const next =
+          !parsed.folders.length && !parsed.items.length
+            ? { ...parsed, folders: DEFAULT_FOLDERS }
+            : parsed;
+
+        publishCollection(next);
+      });
+
+    writes.current = task;
     try {
-      const raw = await loadText(AsyncStorage, KEY);
-
+      await task;
       setError('');
-
-      const parsed = raw
-        ? validateCollection(JSON.parse(raw))
-        : { ...empty, folders: DEFAULT_FOLDERS };
-      const next =
-        !parsed.folders.length && !parsed.items.length
-          ? { ...parsed, folders: DEFAULT_FOLDERS }
-          : parsed;
-
-      current.current = next;
-      setData(next);
-      setReady(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not read this collection.');
     }
@@ -123,7 +148,7 @@ function useCollectionState() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate device storage before exposing the collection.
-    void reload();
+    if (!hydrated) void reload();
   }, [reload]);
   useEffect(
     () =>
@@ -146,7 +171,7 @@ function useCollectionState() {
     [setMembership],
   );
   useEffect(() => {
-    if (!ready || !enabled) {
+    if (shareOnly || !ready || !enabled) {
       return;
     }
 
@@ -202,7 +227,7 @@ function useCollectionState() {
       controller?.stop();
       sync.current = null;
     };
-  }, [ready, uid, enabled, attempt, commit]);
+  }, [shareOnly, ready, uid, enabled, attempt, commit]);
 
   const previewQueue = useRef<{ item: SavedItem; forceFresh: boolean }[]>([]);
   const previewWorkers = useRef(0);
@@ -290,7 +315,11 @@ function useCollectionState() {
   );
   const lastClipboard = useRef('');
   const canCaptureClipboard =
-    ready && authReady && data.autoClipboard && (!!uid || data.items.length < GUEST_ITEM_LIMIT);
+    !shareOnly &&
+    ready &&
+    authReady &&
+    data.autoClipboard &&
+    (!!uid || data.items.length < GUEST_ITEM_LIMIT);
 
   useEffect(() => {
     if (!canCaptureClipboard) return;
@@ -298,8 +327,10 @@ function useCollectionState() {
     let checking = false;
     let disposed = false;
     let recheck = false;
+    const hasClipboardFocus = () =>
+      AppState.currentState === 'active' && !AndroidLaunch?.isShareActivity?.();
     const check = async () => {
-      if (disposed || AppState.currentState !== 'active') return;
+      if (disposed || !hasClipboardFocus()) return;
       if (checking) {
         recheck = true;
 
@@ -310,12 +341,7 @@ function useCollectionState() {
       try {
         const text = (await Clipboard.getStringAsync()).trim();
 
-        if (
-          !disposed &&
-          AppState.currentState === 'active' &&
-          text &&
-          text !== lastClipboard.current
-        ) {
+        if (!disposed && hasClipboardFocus() && text && text !== lastClipboard.current) {
           await capture(text, false, undefined, true);
           lastClipboard.current = text;
         }
@@ -461,8 +487,14 @@ function useCollectionState() {
 
 const CollectionContext = createContext<ReturnType<typeof useCollectionState> | null>(null);
 
-export function CollectionProvider({ children }: { children: ReactNode }) {
-  return <CollectionContext value={useCollectionState()}>{children}</CollectionContext>;
+export function CollectionProvider({
+  children,
+  shareOnly = false,
+}: {
+  children: ReactNode;
+  shareOnly?: boolean;
+}) {
+  return <CollectionContext value={useCollectionState(shareOnly)}>{children}</CollectionContext>;
 }
 export function useCollection() {
   const context = use(CollectionContext);

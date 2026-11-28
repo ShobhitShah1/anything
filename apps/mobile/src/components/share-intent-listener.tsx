@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useShareIntent } from 'expo-share-intent';
+import AndroidLaunch from '../../modules/anything-launch';
 import { useCollection } from '../state/collection';
 import { processShareIntent } from '../services/share-intent';
 
@@ -10,7 +11,8 @@ export function ShareIntentListener() {
   const { hasShareIntent, shareIntent, resetShareIntent, error } = useShareIntent({
     debug: __DEV__,
     resetOnBackground: true,
-    disabled: Platform.OS === 'web',
+    disabled:
+      Platform.OS === 'web' || (Platform.OS === 'android' && !!AndroidLaunch?.isShareActivity),
   });
 
   const processing = useRef(false);
@@ -43,10 +45,7 @@ export function ShareIntentListener() {
         const result = await processShareIntent(shareIntent, {
           items: collection.data.items,
           save: collection.save,
-          capture: collection.capture,
-          enrich: collection.enrich,
           setNotice: collection.setNotice,
-          setError: collection.setError,
         });
 
         if (result.savedId) {

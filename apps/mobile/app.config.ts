@@ -50,6 +50,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     './plugins/with-android-launch.cjs',
+    './plugins/with-android-share.cjs',
     [
       'expo-build-properties',
       {
@@ -89,8 +90,7 @@ const config: ExpoConfig = {
           NSExtensionActivationSupportsMovieWithMaxCount: 1,
           NSExtensionActivationSupportsFileWithMaxCount: 5,
         },
-        androidIntentFilters: ['text/*', 'image/*', '*/*'],
-        androidMultiIntentFilters: ['image/*'],
+        disableAndroid: true,
       },
     ],
     ...(admobAndroidAppId && admobIosAppId

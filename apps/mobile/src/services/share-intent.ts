@@ -11,10 +11,7 @@ import { findDuplicateItem } from '../shared/utils/clipboard.ts';
 export interface ShareIntentStorageContext {
   items: SavedItem[];
   save: (item: SavedItem) => Promise<void>;
-  capture: (text: string, linksOnly?: boolean, folderId?: string, quiet?: boolean) => Promise<void>;
-  enrich: (items: SavedItem[]) => void;
   setNotice: (message: string) => void;
-  setError: (message: string) => void;
 }
 
 export interface ProcessShareIntentResult {

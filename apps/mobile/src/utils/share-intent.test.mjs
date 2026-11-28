@@ -84,8 +84,49 @@ function loadShareIntentService({ fileStorage = {}, hapticCalls = [] } = {}) {
     '../utils/code-format.ts': codeFormat,
   });
 
-  return { ...service, quickCapture };
+  return { ...service, quickCapture, clipboard };
 }
+
+test('Android saves shared links in the chosen folder or without a folder in one commit', async () => {
+  const { processShareIntent, clipboard } = loadShareIntentService();
+  const { saveAndroidShare } = transpileAndRun('../services/android-share-save.ts', {
+    './share-intent': { processShareIntent },
+    '../shared/utils/clipboard': clipboard,
+    '../utils/item': { itemUrl: (item) => item.url },
+    'expo-crypto': {},
+    'expo-file-system/legacy': {},
+  });
+
+  for (const folderId of [undefined, 'reading']) {
+    let writes = 0;
+    let collection = { items: [], folders: [{ id: 'reading' }] };
+    const input = {
+      text: 'https://example.com/article',
+      title: 'Shared article',
+      files: [],
+      folderId,
+      existing: [],
+      commit: async (update) => {
+        const next = update(collection);
+
+        if (next !== collection) writes++;
+        collection = next;
+      },
+      enrich: () => {},
+    };
+
+    assert.equal(await saveAndroidShare(input), true);
+    assert.equal(collection.items[0].title, 'Shared article');
+    assert.equal(collection.items[0].folderId, folderId);
+    assert.equal(await saveAndroidShare(input), false);
+    assert.equal(writes, 1);
+    await assert.rejects(
+      saveAndroidShare({ ...input, folderId: 'removed' }),
+      /no longer available/,
+    );
+    assert.equal(writes, 1);
+  }
+});
 
 function createMockContext(initialItems = [], quickCapture) {
   const saved = [];

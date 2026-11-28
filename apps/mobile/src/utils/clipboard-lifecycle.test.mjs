@@ -21,6 +21,7 @@ function setup({
   count = 0,
   fail = false,
   read,
+  shareActivity = false,
 } = {}) {
   const listeners = new Map();
   const saved = [];
@@ -39,11 +40,13 @@ function setup({
     ts.transpile(`(function() { ${gate} ${effect} })()`, { target: ts.ScriptTarget.ES2022 }),
     {
       ready,
+      shareOnly: false,
       authReady,
       uid,
       GUEST_ITEM_LIMIT: 10,
       data: { autoClipboard: enabled, items: Array(count) },
       AppState,
+      AndroidLaunch: { isShareActivity: () => shareActivity },
       Platform: { OS: 'android' },
       Clipboard: { getStringAsync: read ?? (async () => text) },
       lastClipboard: { current: '' },
@@ -136,4 +139,13 @@ test('Android focus retries a startup read that began before clipboard access', 
   finishFirstRead('');
   await flush();
   assert.deepEqual(app.saved, [link]);
+});
+
+test('a share window does not trigger the main app’s automatic clipboard capture', async () => {
+  const app = setup({ shareActivity: true });
+
+  app.listeners.get('focus')();
+  app.tick();
+  await flush();
+  assert.deepEqual(app.saved, []);
 });
