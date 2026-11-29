@@ -231,26 +231,27 @@ function LoadedCollectionAd({
                 </NativeAsset>
               ) : null}
             </View>
-            <View
+            <Text
+              allowFontScaling={false}
               style={{
-                paddingHorizontal: 6,
+                flexShrink: 0,
+                minWidth: 26,
+                minHeight: 18,
+                paddingHorizontal: 7,
                 paddingVertical: 2,
                 borderRadius: radius.pill,
                 backgroundColor: colors.soft,
+                color: colors.accent,
+                fontSize: 10.5,
+                lineHeight: 14,
+                fontWeight: '700',
+                textAlign: 'center',
+                textAlignVertical: 'center',
+                overflow: 'hidden',
               }}
             >
-              <Text
-                allowFontScaling={false}
-                style={{
-                  color: colors.muted,
-                  fontSize: 9.5,
-                  fontWeight: '600',
-                  letterSpacing: 0.7,
-                }}
-              >
-                AD
-              </Text>
-            </View>
+              Ad
+            </Text>
           </View>
           <NativeAsset assetType={NativeAssetType.HEADLINE}>
             <Text

@@ -71,22 +71,31 @@ export function ensureAdsReady(): Promise<boolean> {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
+    let consentError = false;
+
     try {
       await AdsConsent.gatherConsent();
-    } catch {
-      // UMP may still retain valid consent from a previous session.
+    } catch (error) {
+      consentError = true;
+      if (__DEV__) console.warn('[Anything Ads] Consent check failed', error);
     }
 
     try {
       const info = await AdsConsent.getConsentInfo();
 
-      if (!info.canRequestAds) return false;
+      if (!info.canRequestAds && !(__DEV__ && consentError)) {
+        if (__DEV__) console.warn('[Anything Ads] Consent does not allow ads yet', info);
+
+        return false;
+      }
       await mobileAds().initialize();
       sdkReady = true;
       readyListeners.forEach((listener) => listener(true));
 
       return true;
-    } catch {
+    } catch (error) {
+      if (__DEV__) console.warn('[Anything Ads] SDK initialization failed', error);
+
       return false;
     } finally {
       initPromise = null;
@@ -156,8 +165,9 @@ function warmNativePool() {
         nativePoolFailedAt = 0;
         nativePool.push({ ad, loadedAt: Date.now(), unitId });
       })
-      .catch(() => {
+      .catch((error) => {
         nativePoolFailedAt = Date.now();
+        if (__DEV__) console.warn('[Anything Ads] Native ad load failed', error);
       })
       .finally(() => {
         nativeInflight = Math.max(0, nativeInflight - 1);
@@ -223,9 +233,10 @@ function preloadInterstitial() {
       disposeInterstitial();
       if (adsAllowed) warmAds();
     });
-    const unsubError = ad.addAdEventListener(AdEventType.ERROR, () => {
+    const unsubError = ad.addAdEventListener(AdEventType.ERROR, (error) => {
       if (interstitial !== ad) return;
       lastLoadFailedAt = Date.now();
+      if (__DEV__) console.warn('[Anything Ads] Interstitial ad load failed', error);
       disposeInterstitial();
     });
 

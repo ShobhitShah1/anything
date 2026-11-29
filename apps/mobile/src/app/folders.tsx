@@ -213,11 +213,11 @@ export default function Folders() {
         scrollIndicatorInsets={{ top: topInset }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        columnWrapperStyle={{ gap: 16 }}
+        columnWrapperStyle={{ gap: 16, alignItems: 'flex-start' }}
         contentContainerStyle={{
           paddingHorizontal: space.lg,
           paddingTop: topInset + 6,
-          paddingBottom: insets.bottom + 100,
+          paddingBottom: insets.bottom + 84,
           maxWidth: 720,
           width: '100%',
           alignSelf: 'center',

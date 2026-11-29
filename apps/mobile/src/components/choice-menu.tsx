@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
-import { MenuView } from '@expo/ui/community/menu';
 import { ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useCollection } from '../state/collection';
+import { ActionMenu } from './action-menu';
 
 export function ChoiceMenu<T extends string>({
   label,
@@ -16,20 +16,18 @@ export function ChoiceMenu<T extends string>({
   onSelect: (value: T) => void;
   icon?: LucideIcon;
 }) {
-  const { colors, dark } = useCollection();
+  const { colors } = useCollection();
   const selected = options.find((option) => option.value === value);
 
   return (
-    <MenuView
-      colorScheme={dark ? 'dark' : 'light'}
+    <ActionMenu
       actions={options.map((option) => ({
         id: option.value,
         title: option.label,
-        titleColor: colors.ink,
-        state: option.value === value ? 'on' : 'off',
+        selected: option.value === value,
       }))}
-      onPressAction={({ nativeEvent }) => {
-        const option = options.find((option) => option.value === nativeEvent.event);
+      onSelect={(id) => {
+        const option = options.find((entry) => entry.value === id);
 
         if (option) onSelect(option.value);
       }}
@@ -57,6 +55,6 @@ export function ChoiceMenu<T extends string>({
         </Text>
         <ChevronDown size={13} color={colors.muted} />
       </View>
-    </MenuView>
+    </ActionMenu>
   );
 }

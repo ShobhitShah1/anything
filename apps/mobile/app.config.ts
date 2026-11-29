@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   slug: 'anything',
   scheme: 'anything',
-  version: '0.0.8',
+  version: '0.0.33',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
@@ -66,7 +66,6 @@ const config: ExpoConfig = {
     'expo-router',
     ['expo-navigation-bar', { enforceContrast: false }],
     'react-native-fast-image',
-    'expo-web-browser',
     'expo-asset',
     [
       'expo-share-intent',

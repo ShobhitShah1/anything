@@ -1,8 +1,8 @@
-import { MenuView } from '@expo/ui/community/menu';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Image from 'react-native-fast-image';
 import { MoreHorizontal } from 'lucide-react-native';
+import { ActionMenu } from './action-menu';
 import type { Folder as FolderRecord, SavedItem } from '../shared/types';
 import { getItemTitle } from '../shared/utils/itemTitle';
 import { imageSet, itemImage, itemText } from '../utils/item';
@@ -28,7 +28,7 @@ export function FolderTile({
   onRename: () => void;
   onDelete: () => void;
 }) {
-  const { colors, dark } = useCollection();
+  const { colors } = useCollection();
   const images = saves
     .flatMap((item) =>
       item.type === 'image' ? imageSet(item).map(({ uri }) => uri) : [itemImage(item)],
@@ -45,7 +45,7 @@ export function FolderTile({
         accessibilityLabel={`Open folder ${folder.name}`}
         onPress={onPress}
       >
-        <View style={{ height: 152, marginBottom: 12 }}>
+        <View style={{ height: 152 }}>
           <View
             style={{
               position: 'absolute',
@@ -142,49 +142,52 @@ export function FolderTile({
             )}
           </View>
         </View>
-        <Text
-          allowFontScaling={false}
-          pointerEvents="none"
-          numberOfLines={2}
-          style={{
-            color: colors.ink,
-            fontSize: 16,
-            lineHeight: 21,
-            fontWeight: '500',
-            paddingRight: 38,
-          }}
-        >
-          {folder.name}
-        </Text>
-        <Text
-          allowFontScaling={false}
-          pointerEvents="none"
-          style={{ ...type.caption, color: colors.muted, marginTop: 4 }}
-        >
-          {childCount ? `${childCount} subfolders · ` : ''}
-          {saves.length} {saves.length === 1 ? 'find' : 'finds'}
-        </Text>
       </Pressable>
-      <MenuView
-        colorScheme={dark ? 'dark' : 'light'}
-        style={{ position: 'absolute', right: -6, bottom: 0 }}
-        actions={[
-          { id: 'rename', title: 'Rename folder' },
-          { id: 'delete', title: 'Remove folder', attributes: { destructive: true } },
-        ]}
-        onPressAction={({ nativeEvent }) =>
-          nativeEvent.event === 'rename' ? onRename() : onDelete()
-        }
-      >
-        <View
-          accessible
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 10, gap: 4 }}>
+        <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Options for ${folder.name}`}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityLabel={`Open folder ${folder.name}`}
+          onPress={onPress}
+          style={{ flex: 1, minWidth: 0 }}
         >
-          <MoreHorizontal size={20} color={colors.muted} />
-        </View>
-      </MenuView>
+          <Text
+            allowFontScaling={false}
+            numberOfLines={2}
+            style={{
+              color: colors.ink,
+              fontSize: 16,
+              lineHeight: 21,
+              fontWeight: '500',
+            }}
+          >
+            {folder.name}
+          </Text>
+          <Text
+            allowFontScaling={false}
+            style={{ ...type.caption, color: colors.muted, marginTop: 3 }}
+          >
+            {childCount ? `${childCount} subfolders · ` : ''}
+            {saves.length} {saves.length === 1 ? 'find' : 'finds'}
+          </Text>
+        </Pressable>
+        <ActionMenu
+          style={{ marginRight: -8, marginTop: -8 }}
+          actions={[
+            { id: 'rename', title: 'Rename folder' },
+            { id: 'delete', title: 'Remove folder', destructive: true },
+          ]}
+          onSelect={(id) => (id === 'rename' ? onRename() : onDelete())}
+        >
+          <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={`Options for ${folder.name}`}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <MoreHorizontal size={20} color={colors.muted} />
+          </View>
+        </ActionMenu>
+      </View>
     </View>
   );
 }
@@ -212,8 +215,9 @@ export function FolderCreateButton({
         width: '100%',
         maxWidth: 720,
         alignSelf: 'center',
-        minHeight: 58 + insets.bottom,
-        paddingBottom: insets.bottom,
+        minHeight: 46 + insets.bottom,
+        paddingTop: 10,
+        paddingBottom: Math.max(insets.bottom, 10),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -229,10 +233,10 @@ export function FolderCreateButton({
         style={{
           color: colors.ink,
           fontFamily: fonts.editorial,
-          fontSize: 22,
-          lineHeight: 28,
+          fontSize: 18,
+          lineHeight: 24,
           fontWeight: '700',
-          letterSpacing: -0.4,
+          letterSpacing: -0.3,
         }}
       >
         {title}

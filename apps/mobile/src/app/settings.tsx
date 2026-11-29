@@ -8,6 +8,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 import { parseBackup } from '../utils/backup';
 import { DeleteSheet } from '../components/delete-sheet';
 import { Action, Section, GoogleMark } from '../components/ui';
@@ -39,7 +40,10 @@ function SettingsSwitch({
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
-      onPress={() => onChange(!value)}
+      onPress={() => {
+        haptic.toggle(!value);
+        onChange(!value);
+      }}
       style={{ width: 52, height: 48, alignItems: 'flex-end', justifyContent: 'center' }}
     >
       <Animated.View
@@ -338,7 +342,10 @@ export default function Settings() {
                   key={theme}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: data.theme === theme }}
-                  onPress={() => void run(() => state.commit((current) => ({ ...current, theme })))}
+                  onPress={() => {
+                    haptic.tick();
+                    void run(() => state.commit((current) => ({ ...current, theme })));
+                  }}
                   style={{
                     flex: 1,
                     minHeight: 44,
@@ -438,7 +445,10 @@ export default function Settings() {
         <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setDeleting(true)}
+            onPress={() => {
+              haptic.warning();
+              setDeleting(true);
+            }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}
           >
             <Trash2 size={15} color={colors.danger} />

@@ -11,7 +11,7 @@ import { CollectionProvider, useCollection } from '../state/collection';
 import { Feedback, FeedbackHost } from '../components/feedback';
 import { UpdateNotice } from '../components/update-notice';
 import { LaunchScreen } from '../components/launch-screen';
-import { loadSubscription } from '../services/subscription';
+import { loadSubscription, subscriptionSnapshot } from '../services/subscription';
 import { SignInSheet } from '../components/sign-in-sheet';
 import { ShareIntentListener } from '../components/share-intent-listener';
 import { billingClient } from '../services/billing';
@@ -33,33 +33,79 @@ function Routes() {
 
     let disposed = false;
     let client: Awaited<ReturnType<typeof billingClient>> | undefined;
-    const changed = (info: Parameters<typeof hasPro>[0]) => {
-      if (!disposed) setMembership({ uid, active: hasPro(info), adsEligible: false });
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const cached = subscriptionSnapshot(uid);
+    let usagePaid: boolean | undefined = cached?.access?.paid;
+    let billingActive: boolean | undefined = cached?.customer ? hasPro(cached.customer) : undefined;
+
+    const applyMembership = () => {
+      if (disposed || (usagePaid === undefined && billingActive === undefined)) return;
+      setMembership({
+        uid,
+        active: usagePaid === true || billingActive === true,
+        adsEligible: confirmedFreeAccount(usagePaid, billingActive),
+      });
     };
 
-    void loadSubscription(uid).then(([usage, billing]) => {
-      if (!disposed && (usage.status === 'fulfilled' || billing.status === 'fulfilled'))
-        setMembership({
-          uid,
-          active:
-            (usage.status === 'fulfilled' && usage.value.paid) ||
-            (billing.status === 'fulfilled' && billing.value.active),
-          adsEligible: confirmedFreeAccount(
-            usage.status === 'fulfilled' ? usage.value.paid : undefined,
-            billing.status === 'fulfilled' ? billing.value.active : undefined,
-          ),
-        });
-    });
-    void billingClient()
-      .then((value) => {
+    const changed = (info: Parameters<typeof hasPro>[0]) => {
+      billingActive = hasPro(info);
+      applyMembership();
+    };
+
+    const attachBillingListener = () => {
+      if (disposed || client) return;
+      void billingClient()
+        .then((value) => {
+          if (disposed || client) return;
+          client = value;
+          client.addCustomerInfoUpdateListener(changed);
+        })
+        .catch(() => {});
+    };
+
+    const syncMembership = () => {
+      if (disposed) return;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      attachBillingListener();
+      void loadSubscription(uid).then(([usage, billing]) => {
         if (disposed) return;
-        client = value;
-        client.addCustomerInfoUpdateListener(changed);
-      })
-      .catch(() => {});
+        if (usage.status === 'fulfilled') usagePaid = usage.value.paid;
+        if (billing.status === 'fulfilled') billingActive = billing.value.active;
+        applyMembership();
+        if (
+          (usagePaid === undefined || billingActive === undefined) &&
+          usagePaid !== true &&
+          billingActive !== true &&
+          attempts < 3
+        ) {
+          attempts += 1;
+          retryTimer = setTimeout(syncMembership, 15_000);
+        }
+      });
+    };
+
+    applyMembership();
+    syncMembership();
+
+    const sub = AppState.addEventListener('change', (next) => {
+      if (
+        next === 'active' &&
+        (usagePaid === undefined || billingActive === undefined) &&
+        usagePaid !== true &&
+        billingActive !== true
+      ) {
+        syncMembership();
+      }
+    });
 
     return () => {
       disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      sub.remove();
       client?.removeCustomerInfoUpdateListener(changed);
     };
   }, [uid, setMembership]);

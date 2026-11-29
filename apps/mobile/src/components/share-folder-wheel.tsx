@@ -10,10 +10,10 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import * as Haptics from 'expo-haptics';
 import { ChevronRight, Folder as FolderIcon } from 'lucide-react-native';
 import type { Folder } from '../shared/types';
 import { useCollection } from '../state/collection';
+import { haptic as triggerHaptic } from '../utils/haptics';
 
 export const noFolder = { id: null, name: 'No folder' };
 export const MAX_WHEEL_SLOTS = 8;
@@ -223,7 +223,7 @@ export function FolderWheel({
   const commitSlot = (slot: number, haptic: boolean) => {
     if (slot < 0 || slot >= count) return;
     onSelect(visible[slot].id);
-    if (haptic) void Haptics.selectionAsync().catch(() => {});
+    if (haptic) triggerHaptic.tick();
   };
 
   const activateSlot = (slot: number) => {

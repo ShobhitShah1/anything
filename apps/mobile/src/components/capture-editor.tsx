@@ -8,7 +8,6 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
-import * as Haptics from 'expo-haptics';
 import { randomUUID } from 'expo-crypto';
 import {
   Clipboard as ClipboardIcon,
@@ -26,6 +25,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 import { Field, IconButton } from './ui';
 import { FilterChips } from './filter-chips';
 import { ImageCarousel } from './image-carousel';
@@ -480,7 +480,7 @@ export function CaptureEditor() {
         if (existing?.type === 'credential' && item.type !== 'credential')
           await deleteLocalCredential(existing.id);
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      haptic.confirm();
       state.setNotice(
         existing
           ? 'Changes saved'

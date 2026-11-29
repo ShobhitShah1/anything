@@ -13,6 +13,7 @@ import { randomUUID } from 'expo-crypto';
 import { aiClient, AiAccessError } from '../services/ai';
 import { router } from 'expo-router';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 
 const recognition =
   requireOptionalNativeModule<typeof ExpoSpeechRecognitionModule>('ExpoSpeechRecognition');
@@ -65,6 +66,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
     [],
   );
   const cancel = (reason = 'user') => {
+    haptic.cancel();
     if (recognizing.current || voiceBusy.current) {
       voiceSession.current.reason = reason;
       logVoice('cancel', { reason });
@@ -131,6 +133,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
 
     stream.current = draft;
     setPhase('thinking');
+    haptic.aiStart();
     Keyboard.dismiss();
     try {
       const client = await aiClient();
@@ -150,6 +153,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
           if (first) {
             setGenerated({ prompt, id: draft.id });
             setPhase('streaming');
+            haptic.aiFirstToken();
           }
 
           const paint = () => {
@@ -157,6 +161,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
               paintTimer.current = undefined;
               draft.paintedAt = Date.now();
               setText(draft.content);
+              if (!first) haptic.aiStreamTick();
             }
           };
           const elapsed = Date.now() - draft.paintedAt;
@@ -173,6 +178,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
       setText(result.content);
       stream.current = null;
       setEnabled(false);
+      haptic.aiComplete();
     } catch (error) {
       if (request.current === controller) {
         if (
@@ -188,6 +194,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
           setGenerated({ prompt, id: draft.id });
           setEnabled(false);
         }
+        haptic.reject();
         fail(
           controller.signal.aborted
             ? new Error('AI took too long. Your draft is still here.')
@@ -216,6 +223,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
     logVoice('native-error', { error, code, message });
     if (recognizing.current && error !== 'aborted') voiceSession.current.reason = `error:${error}`;
     if (recognizing.current && error !== 'aborted' && error !== 'no-speech') {
+      haptic.reject();
       setVoiceError(message);
       fail(new Error(message));
     }
@@ -257,7 +265,10 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
       recognition.addListener('start', () => {
         logVoice('start');
         voiceSession.current.started = true;
-        if (live.current && recognizing.current) setPhase('listening');
+        if (live.current && recognizing.current) {
+          setPhase('listening');
+          haptic.voiceStart();
+        }
       }),
       recognition.addListener('audiostart', () => logVoice('audio-start')),
       recognition.addListener('audioend', () => logVoice('audio-end')),
@@ -285,6 +296,7 @@ export function useQuickAi(active: boolean, text: string, setText: (text: string
     // Keep accepting results until end so the recognizer can correct the last partial phrase.
     voiceSession.current.reason = 'finished';
     logVoice('finish-requested');
+    haptic.voiceStop();
     setPhase('finishing');
     recognition?.stop();
   };

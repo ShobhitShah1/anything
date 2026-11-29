@@ -94,8 +94,7 @@ function setup(file, prompt = 'pro', signedIn = false) {
     require(name) {
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (name === 'react-native') return { Text: 'Text', View: 'View', Pressable: 'Pressable' };
-      if (name === '@expo/ui')
-        return { Host: 'Host', BottomSheet: 'Sheet', RNHostView: 'RNHostView' };
+      if (name === './bottom-sheet') return { BottomSheet: 'BottomSheet' };
       if (name === 'expo-router') return { router: { push: (path) => routes.push(path) } };
       if (name === 'react-native-safe-area-context')
         return { useSafeAreaInsets: () => ({ bottom: 20 }) };

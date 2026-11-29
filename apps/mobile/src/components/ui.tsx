@@ -1,6 +1,5 @@
 import type { ReactNode, Ref } from 'react';
 import {
-  Platform,
   Pressable,
   Text,
   TextInput,
@@ -10,14 +9,11 @@ import {
   type TextInputProps,
   type TextStyle,
 } from 'react-native';
-import { padding as composePadding } from '@expo/ui/jetpack-compose/modifiers';
-import { padding as swiftPadding } from '@expo/ui/swift-ui/modifiers';
-import { Host, Column, ListItem, Text as NativeText } from '@expo/ui';
-import type { ListItemProps } from '@expo/ui';
 import Svg, { Path } from 'react-native-svg';
 import { ArrowLeft, Search, X, type LucideIcon } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 import { fonts, radius } from '../theme';
 
 export function HeaderBackTitle({ title, titleStyle }: { title: string; titleStyle?: TextStyle }) {
@@ -80,6 +76,7 @@ export function Action({
       accessibilityLabel={title}
       accessibilityState={{ disabled }}
       disabled={disabled}
+      onPressIn={() => haptic.tap()}
       onPress={onPress}
       style={{
         minHeight: 52,
@@ -140,6 +137,7 @@ export function IconButton({
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
       hitSlop={hitSlop}
+      onPressIn={() => haptic.key()}
       onPress={onPress}
       style={{
         width,
@@ -267,6 +265,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
+      onPressIn={() => haptic.tick()}
       onPress={onPress}
       style={{
         paddingHorizontal: 0,
@@ -300,62 +299,6 @@ export function Chip({
         </Text>
       </View>
     </Pressable>
-  );
-}
-
-export function NativeGroup({ children }: { children: ReactNode }) {
-  const { colors, dark } = useCollection();
-
-  return (
-    <View style={{ borderRadius: radius.group, overflow: 'hidden', backgroundColor: colors.paper }}>
-      <Host
-        matchContents={{ vertical: true }}
-        colorScheme={dark ? 'dark' : 'light'}
-        seedColor={colors.accent}
-        style={{ width: '100%' }}
-      >
-        <Column>{children}</Column>
-      </Host>
-    </View>
-  );
-}
-
-export function SettingRow({ children, supportingText, ...props }: ListItemProps) {
-  const { colors } = useCollection();
-  const { fontScale } = useWindowDimensions();
-  const scale = Platform.OS === 'android' ? fontScale : 1;
-
-  return (
-    <ListItem
-      {...props}
-      colors={{
-        containerColor: colors.paper,
-        contentColor: colors.ink,
-        supportingContentColor: colors.muted,
-      }}
-      supportingText={
-        typeof supportingText === 'string' ? (
-          <NativeText
-            modifiers={
-              Platform.OS === 'ios' ? [swiftPadding({ top: 4 })] : [composePadding(0, 4, 0, 0)]
-            }
-            textStyle={{ fontSize: 13 / scale, lineHeight: 18 / scale, color: colors.muted }}
-          >
-            {supportingText}
-          </NativeText>
-        ) : (
-          supportingText
-        )
-      }
-    >
-      {typeof children === 'string' ? (
-        <NativeText textStyle={{ fontSize: 15 / scale, lineHeight: 21 / scale, color: colors.ink }}>
-          {children}
-        </NativeText>
-      ) : (
-        children
-      )}
-    </ListItem>
   );
 }
 

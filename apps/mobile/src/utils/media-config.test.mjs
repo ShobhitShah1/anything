@@ -7,15 +7,15 @@ import config from '../../app.config.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
-test('image and browser native modules replace Expo Image in dependencies and config', () => {
+test('image native module replaces Expo Image and WebBrowser in dependencies and config', () => {
   assert.ok(pkg.dependencies['react-native-fast-image']);
-  assert.ok(pkg.dependencies['expo-web-browser']);
+  assert.equal(pkg.dependencies['expo-web-browser'], undefined);
   assert.equal(pkg.dependencies['expo-image'], undefined);
 
   const plugins = config.plugins.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin));
 
   assert.ok(plugins.includes('react-native-fast-image'));
-  assert.ok(plugins.includes('expo-web-browser'));
+  assert.ok(!plugins.includes('expo-web-browser'));
   assert.ok(!plugins.includes('expo-image'));
 });
 
@@ -96,7 +96,6 @@ test('both package managers lock the new native modules', () => {
   for (const name of [
     'react-native-fast-image',
     'expo-build-properties',
-    'expo-web-browser',
     'expo-speech-recognition',
     'expo-asset',
     'react-native-enriched-markdown',
@@ -108,9 +107,9 @@ test('both package managers lock the new native modules', () => {
   }
 });
 
-test('mobile targets native platforms without the replaced Markdown or web renderers', () => {
+test('mobile targets native platforms without replaced UI or web renderers', () => {
   assert.deepEqual(config.platforms, ['ios', 'android']);
-  for (const name of ['react-dom', 'react-native-web', 'react-native-markdown-display'])
+  for (const name of ['react-dom', 'react-native-web', 'react-native-markdown-display', '@expo/ui'])
     assert.equal(pkg.dependencies[name], undefined);
   assert.ok(pkg.dependencies['react-native-enriched-markdown']);
   assert.equal(pkg.dependenciesMeta['react-native-enriched-markdown'].built, true);

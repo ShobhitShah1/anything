@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, Text, View } from 'react-native';
-import { BottomSheetFlatList, BottomSheetModal } from '@expo/ui/community/bottom-sheet';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, Keyboard, Pressable, Text, View } from 'react-native';
+import { BottomSheet } from './bottom-sheet';
 import {
   Archive,
   Check,
@@ -32,7 +32,6 @@ export function FolderDestination({
   onCreate: (name: string, parentId?: string) => Promise<string>;
 }) {
   const { colors } = useCollection();
-  const sheetRef = useRef<BottomSheetModal>(null);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState<'folder' | 'subfolder' | null>(null);
   const [selectingParent, setSelectingParent] = useState(false);
@@ -80,35 +79,22 @@ export function FolderDestination({
   const mainCount = items.filter((item) => !item.folderId).length;
   const closeSheet = useCallback(() => {
     if (inFlight.current) return;
-    sheetRef.current?.dismiss();
-  }, []);
-  const finishDismiss = useCallback(() => {
     setOpen(false);
     setCreating(null);
     setSelectingParent(false);
     setCreateParentId(undefined);
     setError('');
   }, []);
-  useEffect(() => {
-    if (open) sheetRef.current?.present();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      closeSheet();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [closeSheet, open]);
   const choose = (id?: string) => {
     if (selectingParent) {
       setCreateParentId(id);
       setCreating(id ? 'subfolder' : 'folder');
       setSelectingParent(false);
+
       return;
     }
     onSelect(id);
-    sheetRef.current?.dismiss();
+    closeSheet();
   };
   const beginCreate = (mode: 'folder' | 'subfolder', parentId?: string) => {
     setName('');
@@ -128,7 +114,7 @@ export function FolderDestination({
       const id = await onCreate(cleanName, createParentId);
 
       onSelect(id);
-      sheetRef.current?.dismiss();
+      closeSheet();
       setName('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create this folder.');
@@ -189,21 +175,19 @@ export function FolderDestination({
         </View>
         <ChevronDown size={16} color={colors.muted} />
       </Pressable>
-      <BottomSheetModal
-        ref={sheetRef}
-        snapPoints={['100%']}
-        onDismiss={finishDismiss}
-        enablePanDownToClose={false}
-        handleComponent={null}
-        backgroundStyle={{ backgroundColor: colors.paper }}
+      <BottomSheet
+        open={open}
+        onDismiss={closeSheet}
+        dismissable={!busy}
+        fullHeight
+        keyboardAvoiding
+        padding={{ left: 20, right: 20, top: 10 }}
       >
         <View
           style={{
             flex: 1,
-            paddingHorizontal: 20,
-            paddingTop: 16,
             paddingBottom: 8,
-            gap: 10,
+            gap: 12,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -305,12 +289,11 @@ export function FolderDestination({
             </View>
           ) : (
             <>
-              <BottomSheetFlatList
+              <FlatList
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingBottom: 8 }}
                 data={hierarchy}
                 keyExtractor={({ folder }) => folder.id}
-                nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 ListHeaderComponent={
@@ -376,7 +359,7 @@ export function FolderDestination({
             </>
           )}
         </View>
-      </BottomSheetModal>
+      </BottomSheet>
     </>
   );
 }

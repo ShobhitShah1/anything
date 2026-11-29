@@ -41,6 +41,7 @@ import type { Folder as FolderRecord, SavedItem } from '../../shared/types';
 import { fonts, space, type } from '../../theme';
 import { injectFeedAd } from '../../utils/ad-eligibility';
 import { captureScroll } from '../../utils/capture-scroll';
+import { haptic } from '../../utils/haptics';
 import { itemImage } from '../../utils/item';
 
 const SHEET_TRANSITION = LinearTransition.springify().dampingRatio(0.82).duration(320);
@@ -198,6 +199,7 @@ export default function FolderDetail() {
     }
   };
   const showContext = (anchor: CardAnchor) => {
+    haptic.longPress();
     setContextItem(data.items.find((item) => item.id === anchor.id));
     setContext(anchor);
     setContextReady(false);
@@ -294,6 +296,7 @@ export default function FolderDetail() {
                         alignSelf: 'center',
                         flexDirection: 'row',
                         flexWrap: 'wrap',
+                        alignItems: 'flex-start',
                         columnGap: 16,
                       }}
                     >

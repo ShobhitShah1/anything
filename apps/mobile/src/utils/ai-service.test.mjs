@@ -14,6 +14,7 @@ function service({
   signedIn = true,
   dev = true,
   tokenError,
+  getIdToken,
   fetchImpl = async () => Response.json({ remaining: 3 }),
 } = {}) {
   const logs = [];
@@ -43,6 +44,7 @@ function service({
             currentUser: signedIn
               ? {
                   getIdToken: async () => {
+                    if (getIdToken) return getIdToken();
                     if (tokenError) throw tokenError;
 
                     return 'private-firebase-token';
@@ -126,4 +128,15 @@ test('successful requests use the authenticated Worker and report HTTP status on
 
   await release.getAiAccess(signal());
   assert.equal(release.logs.length, 0);
+});
+
+test('getAiAccess aborts promptly when signal aborts even if token refresh hangs', async () => {
+  const controller = new AbortController();
+  const ai = service({ getIdToken: () => new Promise(() => {}) });
+  const pending = ai.getAiAccess(controller.signal);
+
+  controller.abort(new Error('timed out'));
+  await assert.rejects(pending, /timed out/);
+  assert.equal(ai.logs.at(-1)[1].stage, 'firebase_token');
+  assert.equal(ai.logs.at(-1)[1].aborted, true);
 });

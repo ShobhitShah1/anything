@@ -63,6 +63,7 @@ import { draftItem } from '../utils/draft';
 import { autoDetectClipboardContent } from '../shared/utils/clipboard';
 import { captureScroll } from '../utils/capture-scroll';
 import { captureFrame } from '../utils/capture-frame';
+import { haptic } from '../utils/haptics';
 import { useQuickAi } from '../components/use-quick-ai';
 import { DeleteSheet } from '../components/delete-sheet';
 import { toggleSelection, toggleVisibleSelection } from '../utils/selection';
@@ -206,6 +207,7 @@ export default function Home() {
   });
   const selectedSet = useMemo(() => new Set(selectedIds || []), [selectedIds]);
   const toggleCard = useCallback((id: string) => {
+    haptic.tick();
     setSelectedIds((current) => (current === null ? current : toggleSelection(current, id)));
   }, []);
 
@@ -222,6 +224,7 @@ export default function Home() {
   }, [selecting, deleteIds]);
 
   const showContext = useCallback((anchor: CardAnchor) => {
+    haptic.longPress();
     setContextReady(false);
     setContext(anchor);
   }, []);

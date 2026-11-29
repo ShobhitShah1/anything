@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import {
   ArrowDownUp,
   ArrowUpRight,
@@ -11,6 +10,7 @@ import {
   Search,
 } from 'lucide-react-native';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 import { openLink } from '../utils/open-link';
 import { BrandMark } from './brand-mark';
 import { radius } from '../theme';
@@ -20,7 +20,7 @@ const WEB_URL = 'https://shobhitshah1.github.io/anything/';
 export const WebShowcaseCard = memo(function WebShowcaseCard() {
   const { colors, data } = useCollection();
   const handlePress = () => {
-    void Haptics.selectionAsync();
+    haptic.tap();
     void openLink(WEB_URL);
   };
 

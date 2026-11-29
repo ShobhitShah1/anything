@@ -17,6 +17,26 @@ export class AiAccessError extends Error {
   }
 }
 
+async function raceSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) throw signal.reason ?? new Error('Aborted');
+
+  return await new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error('Aborted'));
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function request(
   body: { action: 'status' | 'generate'; messages?: AiMessage[]; search?: boolean },
   signal: AbortSignal,
@@ -58,7 +78,7 @@ async function request(
       throw new AiAccessError('sign_in_required', 'Sign in to try three AI responses for free.');
     stage = 'firebase_token';
 
-    const token = await user.getIdToken();
+    const token = await raceSignal(user.getIdToken(), signal);
 
     stage = 'network';
 

@@ -7,9 +7,9 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
 import { Mic, Pencil, Eye, Sparkles, ArrowUp, Check, X } from 'lucide-react-native';
 import { useCollection } from '../state/collection';
+import { haptic } from '../utils/haptics';
 import type { useQuickAi } from './use-quick-ai';
 
 export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
@@ -87,8 +87,10 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
             accessibilityState={{ checked: ai.enabled, disabled: saving || working }}
             disabled={saving || working}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
-              ai.setEnabled(!ai.enabled);
+              const next = !ai.enabled;
+
+              haptic.toggle(next);
+              ai.setEnabled(next);
             }}
             style={({ pressed }) => [
               styles.mode,
@@ -129,7 +131,7 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
             accessibilityState={{ busy: voiceBusy, disabled: micDisabled }}
             disabled={micDisabled}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
+              haptic.key();
               void ai.voice();
             }}
             style={({ pressed }) => [
@@ -172,7 +174,10 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
               accessibilityLabel={rendered ? 'Edit Markdown' : 'Preview Markdown'}
               disabled={saving}
               accessibilityState={{ disabled: saving }}
-              onPress={onEdit}
+              onPress={() => {
+                haptic.tick();
+                onEdit();
+              }}
               style={styles.preview}
             >
               <EditorIcon size={17} color={colors.muted} strokeWidth={1.8} />
@@ -184,6 +189,7 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
             accessibilityState={{ disabled, busy: saving || busy }}
             disabled={disabled}
             onPress={() => {
+              haptic.tap();
               if (listening) void ai.voice();
               else if (working) ai.cancel();
               else if (ai.enabled) void ai.ask();
