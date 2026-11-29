@@ -12,3 +12,24 @@ test('link titles keep personal names and display the real host instead of a raw
   assert.equal(getItemTitle({ type: 'note', title: url }), url);
   assert.equal(item.title, url);
 });
+
+test('reddit posts derive readable fallback titles from comment URL slugs', () => {
+  assert.equal(
+    getItemTitle({
+      type: 'reddit_post',
+      title: 'Reddit post',
+      subreddit: 'r/design',
+      postUrl: 'https://www.reddit.com/r/design/comments/abc123/minimal_typography_systems/',
+    }),
+    'Minimal typography systems',
+  );
+  assert.equal(
+    getItemTitle({
+      type: 'reddit_post',
+      title: 'Custom saved title',
+      subreddit: 'r/design',
+      postUrl: 'https://www.reddit.com/r/design/comments/abc123/minimal_typography_systems/',
+    }),
+    'Custom saved title',
+  );
+});

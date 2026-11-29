@@ -3,7 +3,7 @@ import { GoogleSignInButton } from './AccountMenu';
 import type { CloudAccount } from '../hooks/useCloudAccount';
 
 const websiteBase = import.meta.env.DEV
-  ? __SHOWCASE_PUBLIC_PATH__
+  ? 'https://anything.universallabs.space/'
   : `${import.meta.env.BASE_URL}about/`;
 
 interface CreativeEmptyViewProps {
@@ -19,7 +19,9 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
           <br />
           starts here.
         </h1>
-        <p className="welcome-description">Save a link, a note, or an idea for later.</p>
+        <p className="welcome-description">
+          Save a link, note, credential, or image — synced cleanly across every screen.
+        </p>
 
         {!account.user && (
           <div className="mind-empty-actions">
@@ -35,10 +37,17 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
             {account.error}
           </p>
         )}
+
         <nav className="welcome-links" aria-label="About Anything">
-          <a href={websiteBase}>About Anything</a>
-          <a href={`${websiteBase}privacy.html`}>Privacy Policy</a>
-          <a href={`${websiteBase}terms.html`}>Terms &amp; Conditions</a>
+          <a href={websiteBase} target="_blank" rel="noopener noreferrer">
+            About Anything
+          </a>
+          <a href={`${websiteBase}privacy.html`} target="_blank" rel="noopener noreferrer">
+            Privacy Policy
+          </a>
+          <a href={`${websiteBase}terms.html`} target="_blank" rel="noopener noreferrer">
+            Terms &amp; Conditions
+          </a>
         </nav>
       </div>
       <div className="welcome-space-art" aria-hidden="true">

@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
 import AndroidLaunch from '../../modules/anything-launch';
@@ -18,7 +17,7 @@ import type { SavedItem } from '../shared/types';
 import { startCollectionSync } from '../shared/utils/cloudSync';
 import { createQuickCaptures } from '../shared/utils/quickCapture';
 import { applyLinkPreview, fetchLinkPreview } from '../shared/utils/fetchPreview';
-import { auth, login, logout } from '../services/auth';
+import { auth, login, logout, onAuthStateChanged, type User } from '../services/auth';
 import { cloudStore } from '../services/cloud-store';
 import { palettes } from '../theme';
 import { itemUrl } from '../utils/item';

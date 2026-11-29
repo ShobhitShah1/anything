@@ -6,7 +6,8 @@
   },
   "links": {
     "webApp": "https://anything.universallabs.space/",
-    "googlePlay": "",
+    "googlePlay": "https://play.google.com/store/apps/details?id=app.anything.mobile",
+    "androidApk": "",
     "appStore": "",
     "sourceCode": "https://github.com/ShobhitShah1/anything"
   },

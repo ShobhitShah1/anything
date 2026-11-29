@@ -1,7 +1,5 @@
-import { getItemTitle } from '../utils/itemTitle';
-import { noteBodyAfterTitle } from '../utils/itemTitle';
+import { getItemTitle, noteBodyAfterTitle } from '../utils/itemTitle';
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
 import { useCardExpansion } from '../hooks/useCardExpansion';
 import {
   X,
@@ -17,21 +15,30 @@ import {
   Square,
   Eye,
   EyeOff,
-  Code2,
-  Calendar,
-  Sparkles,
-  ExternalLink,
+  Edit3,
+  Download,
+  Share2,
   Maximize2,
   RefreshCw,
-  Folder as FolderIcon,
 } from 'lucide-react';
-import { SavedItem, NoteItem, CodeItem, MarkdownItem, Folder } from '../types';
+import { SavedItem, NoteItem, MarkdownItem, Folder } from '../types';
 import { fetchLinkPreview, applyLinkPreview } from '../utils/fetchPreview';
 import { sound } from '../utils/sound';
 import { SecretReveal } from './SecretReveal';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { FolderDropdown } from './FolderDropdown';
+import { ImageCarousel } from './ImageCarousel';
+import { CollectionAd } from './CollectionAd';
 import { XIcon } from './Icons';
+import {
+  downloadImageFile,
+  imageSet,
+  itemUrl,
+  linkPlatform,
+  typeLabel,
+} from '../utils/itemHelpers';
+import { languageFromPath } from '../utils/codeFormat';
+import { readLocalCredential, type LocalCredential } from '../utils/localCredentials';
 import confetti from 'canvas-confetti';
 
 interface CardDetailModalProps {
@@ -41,11 +48,20 @@ interface CardDetailModalProps {
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
   onUpdateItem: (updated: SavedItem) => void;
-  onOpenImage?: (imageUrl: string, title: string, sourceId?: string) => void;
+  onEdit?: (item: SavedItem) => void;
+  onOpenImage?: (
+    imageUrl: string,
+    title: string,
+    sourceId?: string,
+    images?: { url: string; title?: string }[],
+    initialIndex?: number,
+  ) => void;
   onOpenWholeView?: (item: SavedItem) => void;
+  onOpenApps?: () => void;
   folders?: Folder[];
   onCreateFolder?: (name: string) => Folder;
   isDark?: boolean;
+  showAds?: boolean;
 }
 
 export const CardDetailModal: React.FC<CardDetailModalProps> = ({
@@ -55,48 +71,97 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   onTogglePin,
   onDelete,
   onUpdateItem,
+  onEdit,
   onOpenImage,
   onOpenWholeView,
+  onOpenApps,
   folders = [],
   onCreateFolder,
   isDark = true,
+  showAds = true,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useCardExpansion(contentRef, item?.id);
   const [copied, setCopied] = useState(false);
+  const [sharedNotice, setSharedNotice] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<{ id: string; message: string } | null>(null);
+  const [activeCodePath, setActiveCodePath] = useState(() =>
+    item?.type === 'code'
+      ? item.files?.find((file) => file.code.trim())?.path || item.files?.[0]?.path || ''
+      : '',
+  );
+  const [revealCredential, setRevealCredential] = useState(false);
+  const credentialDetails: LocalCredential | null =
+    item?.type === 'credential' ? readLocalCredential(item.id) : null;
   const latestItem = useRef(item);
-  latestItem.current = item;
+  useEffect(() => {
+    latestItem.current = item;
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (isOpen) {
-      if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
-      document.body.style.overflow = 'hidden';
+    if (isOpen && dialog && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog?.open) {
+      dialog.close();
     }
-    return () => {
-      dialog?.close();
-      if (!document.querySelector('dialog[open]')) document.body.style.overflow = '';
-    };
   }, [isOpen]);
+
+  useEffect(() => () => dialogRef.current?.close(), []);
 
   if (!isOpen || !item) return null;
 
+  const gallery = imageSet(item);
+  const primaryImage = gallery[0]?.url;
+  const externalUrl = itemUrl(item);
+  const platform = externalUrl ? linkPlatform(externalUrl) : undefined;
+  const codeFiles =
+    item.type === 'code'
+      ? item.files?.length
+        ? item.files.map((file) => ({ ...file, language: languageFromPath(file.path) }))
+        : [{ path: 'snippet', code: item.code, language: item.language }]
+      : [];
+  const activeCodeFile = codeFiles.find((file) => file.path === activeCodePath) || codeFiles[0];
+
   const handleCopy = () => {
     let textToCopy = '';
-    if ('postUrl' in item && item.postUrl) textToCopy = item.postUrl;
+    if (item.type === 'credential') {
+      if (!credentialDetails?.password) return;
+      textToCopy = credentialDetails.password;
+    } else if ('postUrl' in item && item.postUrl) textToCopy = item.postUrl;
     else if ('url' in item && item.url) textToCopy = item.url;
     else if ('secretValue' in item && item.secretValue) textToCopy = item.secretValue;
+    else if (item.type === 'code') textToCopy = activeCodeFile?.code || item.code;
     else if ('content' in item && item.content) textToCopy = item.content;
-    else if ('code' in item && item.code) textToCopy = item.code;
     else textToCopy = item.title;
 
     navigator.clipboard.writeText(textToCopy);
     sound.click();
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleShare = async () => {
+    const shareText =
+      externalUrl ||
+      ('content' in item && item.content) ||
+      ('code' in item && item.code) ||
+      getItemTitle(item);
+    sound.click();
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: getItemTitle(item), text: shareText, url: externalUrl });
+        return;
+      } catch {
+        /* User cancelled or share unavailable; fall back to clipboard copy. */
+      }
+    }
+    navigator.clipboard.writeText(shareText);
+    setSharedNotice(true);
+    setTimeout(() => setSharedNotice(false), 1800);
   };
 
   const handleToggleChecklist = (checkId: string) => {
@@ -146,16 +211,13 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       className="memory-dialog fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
     >
       {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
+      <div
+        data-modal-backdrop
         onClick={() => {
           sound.click();
           onClose();
         }}
-        className={`fixed inset-0 ${isDark ? 'bg-black/70' : 'bg-black/25'} backdrop-blur-sm`}
+        className={`fixed inset-0 ${isDark ? 'bg-black/70' : 'bg-[#0f121a]/38'}`}
       />
 
       {/* Modal Window */}
@@ -163,21 +225,21 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
         ref={contentRef}
         data-card-id={item.id}
         style={{ borderRadius: 22, transformOrigin: '0 0' }}
-        className={`memory-detail relative w-full max-w-3xl rounded-3xl border shadow-2xl p-6 sm:p-8 z-10 my-8 overflow-hidden transition-colors ${
+        className={`memory-detail relative w-full max-w-3xl rounded-3xl border shadow-2xl p-5 sm:p-8 z-10 my-8 overflow-hidden ${
           isDark
             ? 'bg-[#18181B] border-zinc-800 text-[#F4F4F5]'
             : 'bg-white border-zinc-200 text-[#111111]'
         }`}
       >
         {/* Top Bar: Platform pill, Folder picker, date & Action buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/60 dark:border-zinc-800/80">
-          <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 pb-4 mb-5 border-b border-zinc-200/60 dark:border-zinc-800/80">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span
-              className={`text-xs font-semibold px-3 py-1 rounded-full capitalize ${
+              className={`text-xs font-semibold px-3 py-1 rounded-full ${
                 isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-800'
               }`}
             >
-              {item.type === 'markdown' ? 'Markdown Document' : item.type.replace('_', ' ')}
+              {typeLabel(item)}
             </span>
 
             {/* Folder Dropdown inside Detail View */}
@@ -197,14 +259,14 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             <span className="text-xs text-zinc-400">{formattedDate}</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {(item.type === 'link' || item.type === 'x_post') && (
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            {(item.type === 'link' || item.type === 'x_post' || item.type === 'reddit_post') && (
               <button
                 type="button"
                 disabled={isRefreshing}
                 aria-label="Refresh preview"
                 title="Refresh preview"
-                className="p-2 rounded-xl text-zinc-500 cursor-pointer disabled:opacity-40"
+                className="p-2 rounded-xl text-zinc-500 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-40"
                 onClick={async () => {
                   const id = item.id;
                   setIsRefreshing(true);
@@ -231,9 +293,30 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
               </button>
             )}
-            {/* Whole View Button */}
+
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  onClose();
+                  onEdit(item);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                    : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                }`}
+                title="Edit save"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Edit</span>
+              </button>
+            )}
+
             {onOpenWholeView && (
               <button
+                type="button"
                 onClick={() => {
                   sound.click();
                   onClose();
@@ -247,16 +330,52 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 title="Open in Whole View"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Whole View</span>
+                <span className="hidden sm:inline">Reader</span>
               </button>
             )}
-            {/* Pin */}
+
+            {primaryImage && (
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => {
+                  setDownloading(true);
+                  sound.click();
+                  void downloadImageFile(primaryImage, getItemTitle(item)).finally(() =>
+                    setDownloading(false),
+                  );
+                }}
+                className="p-2 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40"
+                title="Download image"
+                aria-label="Download image"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            )}
+
+            {item.type !== 'secret' && item.type !== 'credential' && (
+              <button
+                type="button"
+                onClick={() => void handleShare()}
+                className="p-2 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                title={sharedNotice ? 'Copied link to share' : 'Share'}
+                aria-label="Share"
+              >
+                {sharedNotice ? (
+                  <Check className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <Share2 className="w-4 h-4" />
+                )}
+              </button>
+            )}
+
             <button
+              type="button"
               onClick={() => {
                 sound.pin();
                 onTogglePin(item.id);
               }}
-              className={`p-2 rounded-xl transition-all cursor-pointer ${
+              className={`p-2 rounded-xl transition-colors cursor-pointer ${
                 item.isPinned
                   ? isDark
                     ? 'bg-white text-zinc-950'
@@ -264,15 +383,17 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   : 'text-zinc-400 hover:text-zinc-800 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800'
               }`}
               title={item.isPinned ? 'Unpin' : 'Pin to top'}
+              aria-label={item.isPinned ? 'Unpin' : 'Pin to top'}
             >
               <Pin className={`w-4 h-4 ${item.isPinned ? 'fill-current' : ''}`} />
             </button>
 
-            {/* Copy */}
             <button
+              type="button"
               onClick={handleCopy}
-              className={`p-2 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer`}
-              title="Copy link or content"
+              className="p-2 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              title={item.type === 'credential' ? 'Copy password' : 'Copy link or content'}
+              aria-label={item.type === 'credential' ? 'Copy password' : 'Copy link or content'}
             >
               {copied ? (
                 <Check className="w-4 h-4 text-emerald-500" />
@@ -281,8 +402,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               )}
             </button>
 
-            {/* Delete */}
             <button
+              type="button"
               onClick={() => {
                 sound.delete();
                 onDelete(item.id);
@@ -290,18 +411,20 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               }}
               className="p-2 rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
               title="Delete"
+              aria-label="Delete"
             >
               <Trash2 className="w-4 h-4" />
             </button>
 
-            {/* Close */}
             <button
+              type="button"
               onClick={() => {
                 sound.click();
                 onClose();
               }}
               className="p-2 rounded-xl text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer ml-1"
               title="Close (Esc)"
+              aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
@@ -314,9 +437,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           </p>
         )}
 
-        {/* Main Card Detail Content (Larger, Readable Fonts!) */}
+        {/* Main Card Detail Content */}
         <div className="memory-detail-content space-y-5 max-h-[70vh] overflow-y-auto pr-1">
-          {/* Title */}
           {item.title && (
             <h2
               className={`text-xl sm:text-2xl font-semibold tracking-tight ${
@@ -330,31 +452,28 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           )}
 
           {item.type !== 'image' && !!item.attachments?.length && (
-            <div className={`grid gap-2 ${item.attachments.length > 1 ? 'grid-cols-2' : ''}`}>
-              {item.attachments.map((image, index) => (
-                <button
-                  key={`${image.url.slice(-24)}-${index}`}
-                  type="button"
-                  data-image-id={item.id}
-                  onClick={() => onOpenImage?.(image.url, item.title, item.id)}
-                  className="overflow-hidden rounded-xl cursor-zoom-in bg-zinc-900"
-                  style={{ aspectRatio: image.aspectRatio || 1.5 }}
-                  aria-label={`View attached image ${index + 1}`}
-                >
-                  <img
-                    src={image.url}
-                    alt={`${item.title} attachment ${index + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+            <ImageCarousel
+              photos={item.attachments}
+              onOpenImage={(idx) => {
+                const chosen = item.attachments![idx];
+                onOpenImage?.(
+                  chosen.url,
+                  item.title,
+                  item.id,
+                  item.attachments!.map((a, i) => ({
+                    url: a.url,
+                    title: `${getItemTitle(item)} (${i + 1}/${item.attachments!.length})`,
+                  })),
+                  idx,
+                );
+              }}
+            />
           )}
 
           {/* 1. X Post Full View */}
           {item.type === 'x_post' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
                   {item.authorAvatar ? (
                     <img
@@ -392,13 +511,12 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex items-center gap-1.5"
                   >
                     <XIcon className="w-3.5 h-3.5" />
-                    <span>Open on X</span>
+                    <span>Open in X</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
                 )}
               </div>
 
-              {/* Tweet text in larger font */}
               <p className="text-base sm:text-lg leading-relaxed whitespace-pre-wrap text-zinc-800 dark:text-zinc-200">
                 {noteBodyAfterTitle(item.content, getItemTitle(item))}
               </p>
@@ -412,7 +530,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <img
                     src={item.imageUrl}
                     alt="Post visual"
-                    className="w-full max-h-96 object-cover hover:scale-101 transition-transform"
+                    className="w-full max-h-96 object-cover"
                   />
                 </div>
               )}
@@ -439,12 +557,20 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 <span className="text-zinc-900 dark:text-zinc-100 font-semibold text-sm">
                   {item.subreddit}
                 </span>
-                <span>Posted by {item.author}</span>
+                {item.author && <span>Posted by {item.author}</span>}
               </div>
 
-              <p className="text-base leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
-                {item.content}
-              </p>
+              {item.content ? (
+                <p className="text-base leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
+                  {item.content}
+                </p>
+              ) : (
+                !item.imageUrl && (
+                  <p className="text-sm text-[var(--muted)]">
+                    Post details are unavailable in the preview. Open Reddit to view the full post.
+                  </p>
+                )
+              )}
 
               {item.imageUrl && (
                 <div
@@ -479,7 +605,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     rel="noopener noreferrer"
                     className="flex items-center gap-1 text-zinc-700 dark:text-zinc-300 hover:underline"
                   >
-                    <span>Reddit Thread</span>
+                    <span>Open in Reddit</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
                 )}
@@ -490,21 +616,23 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           {/* 3. Instagram Post Full View */}
           {item.type === 'instagram_post' && (
             <div className="space-y-4">
-              <div
-                data-image-id={item.id}
-                onClick={() => onOpenImage?.(item.imageUrl, item.caption || item.handle, item.id)}
-                className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 cursor-zoom-in"
-              >
-                <img
-                  src={item.imageUrl}
-                  alt={item.caption || item.handle}
-                  className="w-full max-h-[460px] object-cover"
-                />
-              </div>
+              {item.imageUrl && (
+                <div
+                  data-image-id={item.id}
+                  onClick={() => onOpenImage?.(item.imageUrl, item.caption || item.handle, item.id)}
+                  className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 cursor-zoom-in"
+                >
+                  <img
+                    src={item.imageUrl}
+                    alt={item.caption || item.handle}
+                    className="w-full max-h-[460px] object-cover"
+                  />
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-sm font-mono">
                 <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  @{item.handle}
+                  @{item.handle.replace(/^@/, '')}
                 </span>
                 {item.likes !== undefined && (
                   <span className="flex items-center gap-1.5 text-zinc-400">
@@ -527,7 +655,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-mono text-zinc-500 hover:text-black dark:hover:text-white"
                 >
-                  <span>View original on Instagram</span>
+                  <span>Open in Instagram</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
               )}
@@ -552,7 +680,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               {item.checklist && item.checklist.length > 0 && (
                 <div className="space-y-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
                   <span className="text-xs font-mono text-zinc-400 uppercase tracking-wider block mb-2">
-                    // tasks ({item.checklist.filter((c) => c.completed).length} /{' '}
+                    Tasks ({item.checklist.filter((c) => c.completed).length} /{' '}
                     {item.checklist.length})
                   </span>
                   {item.checklist.map((check) => (
@@ -592,20 +720,115 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             </div>
           )}
 
+          {/* 5b. Local Credential Full View */}
+          {item.type === 'credential' && (
+            <div
+              className={`rounded-2xl border p-5 space-y-4 ${
+                isDark ? 'bg-zinc-900/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+              }`}
+            >
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
+                Stored only in this browser · never synced
+              </p>
+              {credentialDetails ? (
+                <>
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                      Website
+                    </span>
+                    <div>
+                      <a
+                        href={credentialDetails.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm underline break-all"
+                      >
+                        {credentialDetails.website}
+                      </a>
+                    </div>
+                  </div>
+                  {credentialDetails.username && (
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                        Username
+                      </span>
+                      <p className="text-sm font-mono select-all">{credentialDetails.username}</p>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                      Password
+                    </span>
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-black/5 dark:bg-black/40">
+                      <span className="font-mono text-sm tracking-wider select-all break-all">
+                        {revealCredential ? credentialDetails.password : '••••••••••••'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRevealCredential((prev) => !prev)}
+                        aria-label={revealCredential ? 'Hide password' : 'Reveal password'}
+                        className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+                      >
+                        {revealCredential ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  {credentialDetails.notes && (
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                        Note
+                      </span>
+                      <p className="text-sm text-[var(--muted)] whitespace-pre-wrap">
+                        {credentialDetails.notes}
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-[var(--muted)]">
+                  This credential could not be found in this browser’s local storage.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* 6. Image Full View */}
           {item.type === 'image' && (
             <div className="space-y-4">
-              <div
-                data-image-id={item.id}
-                onClick={() => onOpenImage?.(item.imageUrl, item.title, item.id)}
-                className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 cursor-zoom-in"
-              >
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full max-h-[500px] object-contain bg-zinc-50 dark:bg-zinc-900 rounded-xl"
+              {gallery.length > 1 ? (
+                <ImageCarousel
+                  photos={gallery}
+                  onOpenImage={(idx) => {
+                    const chosen = gallery[idx];
+                    onOpenImage?.(
+                      chosen.url,
+                      item.title,
+                      item.id,
+                      gallery.map((g, i) => ({
+                        url: g.url,
+                        title: `${getItemTitle(item)} (${i + 1}/${gallery.length})`,
+                      })),
+                      idx,
+                    );
+                  }}
                 />
-              </div>
+              ) : (
+                <div
+                  data-image-id={item.id}
+                  onClick={() => onOpenImage?.(item.imageUrl, item.title, item.id)}
+                  className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 cursor-zoom-in"
+                >
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full max-h-[500px] object-contain bg-zinc-50 dark:bg-zinc-900 rounded-xl"
+                  />
+                </div>
+              )}
               {item.caption && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed italic">
                   {item.caption}
@@ -638,14 +861,14 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-medium transition-all shadow-xs ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-medium transition-colors shadow-xs ${
                     isDark
                       ? 'bg-white text-zinc-950 hover:bg-zinc-200'
                       : 'bg-zinc-900 text-white hover:bg-black'
                   }`}
                 >
                   {item.favicon && <img src={item.favicon} alt="" className="w-4 h-4 rounded-xs" />}
-                  <span>Visit {item.domain || 'Website'}</span>
+                  <span>{platform ? `Open in ${platform}` : `Visit ${item.domain || 'Website'}`}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -655,9 +878,29 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           {/* 8. Code Full View */}
           {item.type === 'code' && (
             <div className="space-y-3">
+              {codeFiles.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[var(--line)]">
+                  {codeFiles.map((file) => (
+                    <button
+                      key={file.path}
+                      type="button"
+                      onClick={() => setActiveCodePath(file.path)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-mono whitespace-nowrap cursor-pointer transition-colors ${
+                        file.path === activeCodeFile?.path
+                          ? isDark
+                            ? 'bg-zinc-800 text-white font-semibold'
+                            : 'bg-zinc-200 text-zinc-950 font-semibold'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {file.path}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="relative rounded-2xl bg-zinc-950 p-4 text-white font-mono text-xs overflow-x-auto border border-zinc-800">
                 <pre className="text-zinc-200 leading-relaxed font-mono whitespace-pre">
-                  <code>{item.code}</code>
+                  <code>{activeCodeFile?.code || item.code}</code>
                 </pre>
               </div>
               {item.description && (
@@ -670,6 +913,33 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           {item.type === 'markdown' && (
             <div className="py-2">
               <MarkdownRenderer content={(item as MarkdownItem).content} isDark={isDark} />
+            </div>
+          )}
+
+          {item.tags && item.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {item.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-black/5 dark:bg-white/5 text-[var(--muted)]"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {showAds && item.type !== 'secret' && item.type !== 'credential' && (
+            <div className="pt-2">
+              <CollectionAd
+                isDark={isDark}
+                compact
+                slotKey={`detail-${item.id}`}
+                onOpenApps={() => {
+                  onClose();
+                  onOpenApps?.();
+                }}
+              />
             </div>
           )}
         </div>

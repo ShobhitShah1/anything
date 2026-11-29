@@ -61,6 +61,7 @@ const config: ExpoConfig = {
       },
     ],
     './plugins/with-cmake.cjs',
+    './plugins/with-android-res-configs.cjs',
     './plugins/with-fingerprint-fix.cjs',
     './plugins/with-signing.cjs',
     'expo-router',

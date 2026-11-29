@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { SavedItem, ViewMode, ItemType, Folder } from './types';
+import { SavedItem, ViewMode, ItemType, Folder, ThemeMode } from './types';
 import {
   loadSavedItems,
   saveItemsToStorage,
@@ -9,22 +9,48 @@ import {
   getFolderMeta,
 } from './utils/storage';
 import { fetchLinkPreview, applyLinkPreview } from './utils/fetchPreview';
+import { deleteLocalCredential } from './utils/localCredentials';
 import { sound } from './utils/sound';
+import { matchesSaveSearch } from './utils/itemHelpers';
 import { Header } from './components/Header';
 import { FloatingCaptureBar } from './components/FloatingCaptureBar';
 import { FilterBar, FilterCategory, SortOption } from './components/FilterBar';
 import { MasonryGrid } from './components/MasonryGrid';
 import { ListView } from './components/ListView';
 import { FocusCanvasView } from './components/FocusCanvasView';
+import { FoldersView } from './components/FoldersView';
 import { CaptureSheet } from './components/CaptureSheet';
 import { CardDetailModal } from './components/CardDetailModal';
 import { WholeViewModal } from './components/WholeViewModal';
-import { ImageViewerModal } from './components/ImageViewerModal';
+import { ImageViewerModal, type LightboxImage } from './components/ImageViewerModal';
+import { GetAppsModal } from './components/GetAppsModal';
 import { CreativeEmptyView } from './components/CreativeEmptyView';
+import { FolderDropdown } from './components/FolderDropdown';
 import { useCloudAccount } from './hooks/useCloudAccount';
 import { readClipboardSafely, autoDetectClipboardContent } from './utils/clipboard';
 import { createQuickCaptures } from './utils/quickCapture';
-import { ClipboardCheck, AlertCircle } from 'lucide-react';
+import {
+  ClipboardCheck,
+  AlertCircle,
+  Pin,
+  Trash2,
+  X,
+  CheckSquare,
+} from 'lucide-react';
+
+function readInitialThemeMode(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('anything_theme');
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  } catch {
+    /* Ignore storage access errors. */
+  }
+  return 'system';
+}
+
+function getSystemDark(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 export function App() {
   const [items, setItemsState] = useState<SavedItem[]>(() => loadSavedItems());
@@ -37,6 +63,7 @@ export function App() {
   const [folders, setFolders] = useState<Folder[]>(() => loadFolders());
   const account = useCloudAccount(items, folders, setItems, setFolders);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [activeFolderViewId, setActiveFolderViewId] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('masonry');
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,7 +71,10 @@ export function App() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [sortOption, setSortOption] = useState<SortOption>('newest');
 
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const [themeMode, setThemeMode] = useState<ThemeMode>(readInitialThemeMode);
+  const [systemDark, setSystemDark] = useState<boolean>(getSystemDark);
+  const isDark = themeMode === 'dark' || (themeMode === 'system' && systemDark);
+
   const [autoClipboard, setAutoClipboard] = useState(() => {
     try {
       return localStorage.getItem('anything_auto_clipboard') === 'true';
@@ -53,28 +83,34 @@ export function App() {
     }
   });
   const [captureStatus, setCaptureStatus] = useState('');
+  const [toast, setToast] = useState<{
+    message: string;
+    undoItem?: SavedItem;
+  } | null>(null);
   const lastClipboard = useRef('');
   const clipboardBusy = useRef(false);
   const previewQueue = useRef<{ id: string; url: string }[]>([]);
   const previewWorkers = useRef(0);
 
-  useEffect(() => {
-    if (!captureStatus) return;
-    const timer = window.setTimeout(() => setCaptureStatus(''), 5000);
-    return () => clearTimeout(timer);
-  }, [captureStatus]);
+  const [isAppsOpen, setIsAppsOpen] = useState(false);
 
-  // Capture screen and item viewers
+  // Multi-select state
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+  // Capture / Edit sheet state
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   const [captureInitialType, setCaptureInitialType] = useState<ItemType>('note');
   const [captureInitialContent, setCaptureInitialContent] = useState<string>('');
   const [captureInitialTitle, setCaptureInitialTitle] = useState<string>('');
+  const [captureFolderOverride, setCaptureFolderOverride] = useState<string | undefined>(undefined);
+  const [editingItem, setEditingItem] = useState<SavedItem | null>(null);
 
   // Card Detail Modal
   const [detailItem, setDetailItem] = useState<SavedItem | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
-  // Whole View (Full Canvas / Page Reader & Editor)
+  // Whole View
   const [wholeViewItem, setWholeViewItem] = useState<SavedItem | null>(null);
   const [isWholeViewOpen, setIsWholeViewOpen] = useState(false);
 
@@ -82,6 +118,8 @@ export function App() {
   const [lightbox, setLightbox] = useState<{
     isOpen: boolean;
     imageUrl: string | null;
+    images?: LightboxImage[];
+    initialIndex?: number;
     title: string | null;
     sourceId?: string;
   }>({
@@ -97,15 +135,44 @@ export function App() {
     duplicateTitle?: string;
   } | null>(null);
 
+  const showAds = import.meta.env.VITE_ADS_ENABLED !== 'false';
+
+  useEffect(() => {
+    if (!captureStatus) return;
+    const timer = window.setTimeout(() => setCaptureStatus(''), 5000);
+    return () => clearTimeout(timer);
+  }, [captureStatus]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    const onAppInstalled = () => {
+      setToast({ message: 'Anything installed on your device.' });
+    };
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => window.removeEventListener('appinstalled', onAppInstalled);
+  }, []);
+
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.classList.toggle('light', !isDark);
     try {
-      localStorage.setItem('anything_theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('anything_theme', themeMode);
     } catch {
       /* Theme still works without storage. */
     }
-  }, [isDark]);
+  }, [isDark, themeMode]);
 
   useEffect(() => {
     saveItemsToStorage(itemsRef.current);
@@ -129,7 +196,39 @@ export function App() {
     saveFolders(folders);
   }, [folders]);
 
-  // Direct native clipboard paste without modal
+  const handleOpenCapture = useCallback(
+    (type: ItemType = 'note', folderOverride?: string) => {
+      setEditingItem(null);
+      setCaptureInitialType(type);
+      setCaptureInitialContent('');
+      setCaptureInitialTitle('');
+      setCaptureFolderOverride(folderOverride);
+      setIsCaptureOpen(true);
+    },
+    [],
+  );
+
+  const handleOpenStudioWithContent = useCallback(
+    (type: ItemType, content: string, title?: string) => {
+      setEditingItem(null);
+      setCaptureInitialType(type);
+      setCaptureInitialContent(content);
+      setCaptureInitialTitle(title || '');
+      setCaptureFolderOverride(undefined);
+      setIsCaptureOpen(true);
+    },
+    [],
+  );
+
+  const handleEditItem = useCallback((item: SavedItem) => {
+    setEditingItem(item);
+    setCaptureInitialType(item.type);
+    setCaptureInitialContent('');
+    setCaptureInitialTitle('');
+    setCaptureFolderOverride(undefined);
+    setIsCaptureOpen(true);
+  }, []);
+
   const handleDirectPaste = async () => {
     sound.click();
     const res = await readClipboardSafely();
@@ -141,14 +240,13 @@ export function App() {
     }
   };
 
-  // Global Keyboard Shortcuts (Ctrl+K, C, N, Esc, /, T)
+  // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const isInput =
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
 
-      // Ctrl+K / ⌘K -> Open Capture
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         sound.pop();
@@ -156,18 +254,27 @@ export function App() {
         return;
       }
 
-      // Esc -> Close any open modal or sheet
       if (e.key === 'Escape') {
         if (lightbox.isOpen) setLightbox((previous) => ({ ...previous, isOpen: false }));
+        else if (isAppsOpen) setIsAppsOpen(false);
         else if (isWholeViewOpen) setIsWholeViewOpen(false);
         else if (isDetailOpen) setIsDetailOpen(false);
         else if (isCaptureOpen) setIsCaptureOpen(false);
+        else if (selecting) {
+          setSelecting(false);
+          setSelectedIds(new Set());
+        }
         return;
       }
 
-      // Shortcuts when not actively typing inside an input
-      if (!isInput && !isCaptureOpen && !isDetailOpen && !isWholeViewOpen && !lightbox.isOpen) {
-        // 'c' or 'n' -> New Capture
+      if (
+        !isInput &&
+        !isCaptureOpen &&
+        !isDetailOpen &&
+        !isWholeViewOpen &&
+        !lightbox.isOpen &&
+        !isAppsOpen
+      ) {
         if (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'n') {
           e.preventDefault();
           sound.pop();
@@ -175,23 +282,26 @@ export function App() {
           return;
         }
 
-        // '/' -> Focus Search bar
         if (e.key === '/') {
           e.preventDefault();
           sound.click();
-          const searchInput = document.querySelector(
-            'input[placeholder*="Search"]',
-          ) as HTMLInputElement;
-          if (searchInput) searchInput.focus();
+          document.getElementById('collection-search')?.focus();
           return;
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCaptureOpen, isDetailOpen, isWholeViewOpen, lightbox.isOpen, isDark]);
+  }, [
+    isCaptureOpen,
+    isDetailOpen,
+    isWholeViewOpen,
+    lightbox.isOpen,
+    isAppsOpen,
+    selecting,
+    handleOpenCapture,
+  ]);
 
-  // Global direct paste detection (Ctrl+V directly opens capture with content prefilled)
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement;
@@ -208,12 +318,18 @@ export function App() {
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, []);
+  }, [handleOpenStudioWithContent]);
 
   const handleTogglePin = useCallback(
     (id: string) => {
       setItems((prev) =>
         prev.map((item) => (item.id === id ? { ...item, isPinned: !item.isPinned } : item)),
+      );
+      setDetailItem((current) =>
+        current?.id === id ? { ...current, isPinned: !current.isPinned } : current,
+      );
+      setWholeViewItem((current) =>
+        current?.id === id ? { ...current, isPinned: !current.isPinned } : current,
       );
     },
     [setItems],
@@ -221,19 +337,31 @@ export function App() {
 
   const handleDeleteItem = useCallback(
     (id: string) => {
+      const target = itemsRef.current.find((item) => item.id === id);
       setItems((prev) => prev.filter((item) => item.id !== id));
+      if (target) {
+        setToast({
+          message: 'Save removed',
+          undoItem: target.type === 'credential' ? undefined : target,
+        });
+        if (target.type === 'credential') deleteLocalCredential(target.id);
+      }
     },
     [setItems],
   );
 
   const handleDeleteAll = () => {
+    const credentials = itemsRef.current.filter((item) => item.type === 'credential');
     if (!saveItemsToStorage([])) {
       setCaptureStatus('Could not delete saves. Your collection is unchanged.');
       return false;
     }
+    credentials.forEach((c) => deleteLocalCredential(c.id));
     setItems([]);
     previewQueue.current = [];
     setAutoClipboard(false);
+    setSelecting(false);
+    setSelectedIds(new Set());
     setDetailItem(null);
     setIsDetailOpen(false);
     setWholeViewItem(null);
@@ -252,16 +380,28 @@ export function App() {
     [setItems],
   );
 
-  const handleSaveNewItem = (newItem: SavedItem, enrichPreview = false) => {
-    setItems((prev) => [newItem, ...prev]);
-    const url = 'url' in newItem ? newItem.url : 'postUrl' in newItem ? newItem.postUrl : undefined;
+  const handleSaveCaptureItem = (
+    savedItem: SavedItem,
+    enrichPreview = false,
+    isEdit = false,
+  ) => {
+    if (isEdit) {
+      handleUpdateItem(savedItem);
+      setToast({ message: 'Changes saved' });
+      return;
+    }
+
+    setItems((prev) => [savedItem, ...prev]);
+    setToast({ message: 'Saved to your collection' });
+    const url =
+      'url' in savedItem ? savedItem.url : 'postUrl' in savedItem ? savedItem.postUrl : undefined;
     if (url && enrichPreview) {
       void fetchLinkPreview(url)
         .then((preview) => {
           if (preview.error) return;
           setItems((previous) =>
             previous.map((item) =>
-              item.id === newItem.id ? applyLinkPreview(item, preview) : item,
+              item.id === savedItem.id ? applyLinkPreview(item, preview) : item,
             ),
           );
         })
@@ -459,14 +599,13 @@ export function App() {
   }, [captureTexts]);
 
   const handleImportItems = (newItems: SavedItem[]) => {
-    setItems(newItems);
-  };
-
-  const handleOpenCapture = (type: ItemType = 'note') => {
-    setCaptureInitialType(type);
-    setCaptureInitialContent('');
-    setCaptureInitialTitle('');
-    setIsCaptureOpen(true);
+    setItems((prev) => {
+      const merged = new Map<string, SavedItem>();
+      for (const item of [...newItems, ...prev]) {
+        if (item && typeof item.id === 'string') merged.set(item.id, item);
+      }
+      return [...merged.values()];
+    });
   };
 
   const handleOpenDetail = useCallback((item: SavedItem) => {
@@ -482,10 +621,19 @@ export function App() {
     setIsWholeViewOpen(true);
   };
 
-  const handleOpenImage = useCallback((imageUrl: string, title: string, sourceId?: string) => {
-    sound.click();
-    setLightbox({ isOpen: true, imageUrl, title, sourceId });
-  }, []);
+  const handleOpenImage = useCallback(
+    (
+      imageUrl: string,
+      title: string,
+      sourceId?: string,
+      images?: LightboxImage[],
+      initialIndex?: number,
+    ) => {
+      sound.click();
+      setLightbox({ isOpen: true, imageUrl, images, initialIndex, title, sourceId });
+    },
+    [],
+  );
 
   const closeDetail = useCallback(() => setIsDetailOpen(false), []);
   const closeWholeView = useCallback(() => setIsWholeViewOpen(false), []);
@@ -494,13 +642,14 @@ export function App() {
     [],
   );
 
-  // Folder Operations
-  const handleCreateFolder = (name: string): Folder => {
+  // Folder Operations (with parentId support)
+  const handleCreateFolder = (name: string, parentId?: string): Folder => {
     const trimmed = name.trim();
     const meta = getFolderMeta(trimmed);
     const newFolder: Folder = {
       id: `folder-${Date.now()}`,
       name: trimmed,
+      parentId,
       icon: meta.icon,
       color: meta.color,
       createdAt: Date.now(),
@@ -509,11 +658,35 @@ export function App() {
     return newFolder;
   };
 
-  const handleDeleteFolder = (folderId: string) => {
-    setFolders((prev) => prev.filter((f) => f.id !== folderId));
-    setItems((prev) =>
-      prev.map((item) => (item.folderId === folderId ? { ...item, folderId: undefined } : item)),
+  const handleRenameFolder = (folderId: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setFolders((prev) =>
+      prev.map((folder) => (folder.id === folderId ? { ...folder, name: trimmed } : folder)),
     );
+  };
+
+  const handleDeleteFolder = (folderId: string) => {
+    const target = folders.find((f) => f.id === folderId);
+    const nextParentId = target?.parentId;
+    setFolders((prev) =>
+      prev
+        .filter((f) => f.id !== folderId)
+        .map((f) => (f.parentId === folderId ? { ...f, parentId: nextParentId } : f)),
+    );
+    setItems((prev) =>
+      prev.map((item) => (item.folderId === folderId ? { ...item, folderId: nextParentId } : item)),
+    );
+  };
+
+  const handleAssignItemsToFolder = (itemIds: string[], folderId: string) => {
+    const idSet = new Set(itemIds);
+    setItems((prev) =>
+      prev.map((item) => (idSet.has(item.id) ? { ...item, folderId } : item)),
+    );
+    setToast({
+      message: `Moved ${itemIds.length} ${itemIds.length === 1 ? 'find' : 'finds'} to folder`,
+    });
   };
 
   const folderCounts = useMemo(() => {
@@ -524,25 +697,6 @@ export function App() {
       }
     });
     return counts;
-  }, [items]);
-
-  const handleReadClipboard = () => {
-    handleDirectPaste();
-  };
-
-  const handleOpenStudioWithContent = (type: ItemType, content: string, title?: string) => {
-    setCaptureInitialType(type);
-    setCaptureInitialContent(content);
-    setCaptureInitialTitle(title || '');
-    setIsCaptureOpen(true);
-  };
-
-  const availableTags = useMemo(() => {
-    const set = new Set<string>();
-    items.forEach((item) => {
-      item.tags?.forEach((t) => set.add(t));
-    });
-    return Array.from(set);
   }, [items]);
 
   const itemCounts = useMemo(() => {
@@ -560,44 +714,22 @@ export function App() {
   }, [items, selectedFolderId]);
 
   const filteredItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return items
       .filter((item) => {
-        // Folder filter
-        if (selectedFolderId !== null) {
-          if (item.folderId !== selectedFolderId) return false;
-        }
+        if (selectedFolderId !== null && item.folderId !== selectedFolderId) return false;
 
-        // Category filter
         if (selectedFilter === 'pinned') {
           if (!item.isPinned) return false;
         } else if (selectedFilter !== 'all') {
           if (item.type !== selectedFilter) return false;
         }
 
-        // Tag filter
         if (selectedTag && !item.tags?.includes(selectedTag)) {
           return false;
         }
 
-        // Search query
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchTitle = item.title?.toLowerCase().includes(q);
-          const matchTags = item.tags?.some((t) => t.toLowerCase().includes(q));
-          let matchContent = false;
-
-          if ('content' in item && item.content) {
-            matchContent = item.content.toLowerCase().includes(q);
-          } else if ('description' in item && item.description) {
-            matchContent = item.description.toLowerCase().includes(q);
-          } else if ('authorHandle' in item && item.authorHandle) {
-            matchContent = item.authorHandle.toLowerCase().includes(q);
-          }
-
-          if (!matchTitle && !matchTags && !matchContent) return false;
-        }
-
-        return true;
+        return matchesSaveSearch(item, query);
       })
       .sort((a, b) => {
         if (sortOption === 'newest') return b.createdAt - a.createdAt;
@@ -620,27 +752,105 @@ export function App() {
     return filteredItems;
   }, [selectedFilter, isDefaultOverview, pinnedItems, unpinnedItems, filteredItems]);
 
+  const toggleSelectId = useCallback((id: string) => {
+    sound.click();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleToggleSelecting = useCallback(() => {
+    setSelecting((prev) => {
+      if (prev) setSelectedIds(new Set());
+      return !prev;
+    });
+  }, []);
+
+  const handleBatchPin = () => {
+    if (!selectedIds.size) return;
+    const selectedItems = items.filter((item) => selectedIds.has(item.id));
+    const shouldPin = selectedItems.some((item) => !item.isPinned);
+    setItems((prev) =>
+      prev.map((item) => (selectedIds.has(item.id) ? { ...item, isPinned: shouldPin } : item)),
+    );
+    sound.pin();
+    setSelecting(false);
+    setSelectedIds(new Set());
+    setToast({
+      message: `${shouldPin ? 'Pinned' : 'Unpinned'} ${selectedItems.length} ${selectedItems.length === 1 ? 'save' : 'saves'}`,
+    });
+  };
+
+  const handleBatchDelete = () => {
+    if (!selectedIds.size) return;
+    const count = selectedIds.size;
+    items
+      .filter((item) => selectedIds.has(item.id) && item.type === 'credential')
+      .forEach((c) => deleteLocalCredential(c.id));
+    setItems((prev) => prev.filter((item) => !selectedIds.has(item.id)));
+    sound.delete();
+    setSelecting(false);
+    setSelectedIds(new Set());
+    setToast({ message: `Removed ${count} ${count === 1 ? 'save' : 'saves'}` });
+  };
+
+  const handleBatchMoveToFolder = (folderId: string | null) => {
+    if (!selectedIds.size) return;
+    const count = selectedIds.size;
+    setItems((prev) =>
+      prev.map((item) =>
+        selectedIds.has(item.id) ? { ...item, folderId: folderId || undefined } : item,
+      ),
+    );
+    sound.save();
+    setSelecting(false);
+    setSelectedIds(new Set());
+    setToast({
+      message: folderId
+        ? `Moved ${count} ${count === 1 ? 'save' : 'saves'} to folder`
+        : `Removed ${count} ${count === 1 ? 'save' : 'saves'} from folder`,
+    });
+  };
+
+  const anyModalOpen =
+    isCaptureOpen || isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen;
+
   return (
     <div id="top" className="anything-app min-h-screen flex flex-col">
       <div
-        inert={isCaptureOpen}
-        aria-hidden={isCaptureOpen}
+        inert={anyModalOpen}
+        aria-hidden={anyModalOpen}
         className={`collection-surface ${isCaptureOpen ? 'capture-active' : ''}`}
       >
-        {/* Top Header */}
         <Header
           account={account}
           items={items}
           viewMode={viewMode}
-          onViewModeChange={setViewMode}
+          onViewModeChange={(mode) => {
+            if (mode !== viewMode && (mode === 'folders' || viewMode === 'folders')) {
+              setSearchQuery('');
+            }
+            setViewMode(mode);
+            if (mode !== 'folders') setActiveFolderViewId(null);
+          }}
           onImportItems={handleImportItems}
           onDeleteAll={handleDeleteAll}
           isDark={isDark}
-          onReadClipboard={handleReadClipboard}
+          themeMode={themeMode}
+          onThemeModeChange={setThemeMode}
+          onReadClipboard={() => void handleDirectPaste()}
           autoClipboard={autoClipboard}
           onToggleAutoClipboard={handleToggleAutoClipboard}
-          onToggleTheme={() => setIsDark((previous) => !previous)}
+          onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
           searchQuery={searchQuery}
+          searchPlaceholder={
+            viewMode === 'folders'
+              ? activeFolderViewId ? 'Search this folder…' : 'Search folders…'
+              : 'Search your saves…'
+          }
           onSearchChange={setSearchQuery}
           selectedFilter={selectedFilter}
           onNavigate={(filter) => {
@@ -649,7 +859,57 @@ export function App() {
             setSearchQuery('');
             setSelectedTag(null);
           }}
+          onOpenApps={() => setIsAppsOpen(true)}
+          onNotify={(message) => setToast({ message })}
         />
+
+        {/* Non-blocking Toast Banner */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.16 }}
+              className="fixed top-20 right-4 sm:right-7 z-50 max-w-sm pointer-events-none"
+            >
+              <div
+                role="status"
+                className={`pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-lg flex items-center justify-between gap-3 text-xs ${
+                  isDark
+                    ? 'bg-[#18181B] border-zinc-800 text-zinc-100'
+                    : 'bg-white border-zinc-200 text-zinc-900'
+                }`}
+              >
+                <span className="truncate">{toast.message}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {toast.undoItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const restored = toast.undoItem!;
+                        setItems((prev) => [restored, ...prev]);
+                        setToast(null);
+                        sound.pop();
+                      }}
+                      className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      Undo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss notification"
+                    onClick={() => setToast(null)}
+                    className="text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Clipboard Toast Banner */}
         <AnimatePresence>
@@ -715,7 +975,7 @@ export function App() {
         </AnimatePresence>
 
         {/* Unified Monochrome Filter & Folder Toolbar */}
-        {items.length > 0 && (
+        {items.length > 0 && viewMode !== 'folders' && (
           <FilterBar
             folders={folders}
             selectedFolderId={selectedFolderId}
@@ -729,18 +989,42 @@ export function App() {
             sortOption={sortOption}
             onSortChange={setSortOption}
             isDark={isDark}
+            selecting={selecting}
+            onToggleSelecting={handleToggleSelecting}
           />
         )}
 
         {/* Main Content Area */}
         <main
-          className={`flex-1 w-full collection-main max-w-[1600px] mx-auto px-5 sm:px-9 pt-2 pb-10 ${items.length === 0 ? 'welcome-main' : ''}`}
+          className={`flex-1 w-full collection-main ${items.length === 0 ? 'welcome-main' : ''}`}
         >
           {items.length === 0 ? (
             <CreativeEmptyView account={account} />
+          ) : viewMode === 'folders' ? (
+            <FoldersView
+              items={items}
+              folders={folders}
+              activeFolderId={activeFolderViewId}
+              searchQuery={searchQuery}
+              onClearSearch={() => setSearchQuery('')}
+              onSelectFolder={(folderId) => {
+                if (folderId !== activeFolderViewId) setSearchQuery('');
+                setActiveFolderViewId(folderId);
+              }}
+              onCreateFolder={handleCreateFolder}
+              onRenameFolder={handleRenameFolder}
+              onDeleteFolder={handleDeleteFolder}
+              onAssignItemsToFolder={handleAssignItemsToFolder}
+              onOpenNewInFolder={(folderId) => handleOpenCapture('note', folderId)}
+              onTogglePin={handleTogglePin}
+              onDelete={handleDeleteItem}
+              onUpdateItem={handleUpdateItem}
+              onOpenImage={(url, title, sourceId) => handleOpenImage(url, title, sourceId)}
+              onOpenDetail={handleOpenDetail}
+              isDark={isDark}
+            />
           ) : (
             <>
-              {/* Masonry View */}
               {viewMode === 'masonry' && (
                 <>
                   {gridItems.length === 0 ? (
@@ -770,15 +1054,19 @@ export function App() {
                       onTogglePin={handleTogglePin}
                       onDelete={handleDeleteItem}
                       onUpdateItem={handleUpdateItem}
-                      onOpenImage={handleOpenImage}
+                      onOpenImage={(url, title, sourceId) => handleOpenImage(url, title, sourceId)}
                       onOpenDetail={handleOpenDetail}
                       isDark={isDark}
+                      showAds={showAds && !searchQuery.trim()}
+                      onOpenApps={() => setIsAppsOpen(true)}
+                      selecting={selecting}
+                      selectedIds={selectedIds}
+                      onToggleSelect={toggleSelectId}
                     />
                   )}
                 </>
               )}
 
-              {/* List View */}
               {viewMode === 'list' && (
                 <ListView
                   activeId={detailItem?.id ?? wholeViewItem?.id ?? lightbox.sourceId ?? null}
@@ -788,17 +1076,21 @@ export function App() {
                   onDelete={handleDeleteItem}
                   onOpenItem={handleOpenDetail}
                   isDark={isDark}
+                  showAds={showAds && !searchQuery.trim()}
+                  onOpenApps={() => setIsAppsOpen(true)}
+                  selecting={selecting}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelectId}
                 />
               )}
 
-              {/* Focus View */}
               {viewMode === 'focus' && (
                 <FocusCanvasView
                   items={filteredItems}
                   onTogglePin={handleTogglePin}
                   onDelete={handleDeleteItem}
                   onUpdateItem={handleUpdateItem}
-                  onOpenImage={handleOpenImage}
+                  onOpenImage={(url, title) => handleOpenImage(url, title)}
                   onOpenDetail={handleOpenDetail}
                   isDark={isDark}
                 />
@@ -807,35 +1099,118 @@ export function App() {
           )}
         </main>
 
-        <FloatingCaptureBar
-          hidden={isDetailOpen || isWholeViewOpen || lightbox.isOpen}
-          onOpenCapture={() => handleOpenCapture('note')}
-          onQuickSave={handleQuickSave}
-          onPasteLinks={handlePasteLinks}
-          status={captureStatus}
-        />
+        {/* Multi-Select Batch Action Bar */}
+        {selecting ? (
+          <section
+            aria-label="Selection actions"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 max-w-xl w-full"
+          >
+            <div
+              className={`px-4 py-3 rounded-2xl border shadow-2xl flex flex-wrap items-center justify-between gap-3 ${
+                isDark
+                  ? 'bg-[#18181B] border-zinc-800 text-zinc-100'
+                  : 'bg-white border-zinc-200 text-zinc-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const visible = viewMode === 'masonry' ? gridItems : filteredItems;
+                    if (selectedIds.size === visible.length) {
+                      setSelectedIds(new Set());
+                    } else {
+                      setSelectedIds(new Set(visible.map((i) => i.id)));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] cursor-pointer"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  <span>
+                    {selectedIds.size} selected
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <FolderDropdown
+                  folders={folders}
+                  selectedFolderId={null}
+                  onSelectFolder={handleBatchMoveToFolder}
+                  onCreateFolder={handleCreateFolder}
+                  isDark={isDark}
+                  emptyLabel="Move to…"
+                  unassignedLabel="No folder"
+                />
+                <button
+                  type="button"
+                  disabled={!selectedIds.size}
+                  onClick={handleBatchPin}
+                  className="p-2 rounded-xl border border-[var(--line)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-40"
+                  title="Pin / Unpin selected"
+                  aria-label="Pin or unpin selected"
+                >
+                  <Pin className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedIds.size}
+                  onClick={handleBatchDelete}
+                  className="p-2 rounded-xl border border-[var(--line)] text-rose-500 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"
+                  title="Delete selected"
+                  aria-label="Delete selected"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleSelecting}
+                  className="px-2.5 py-1.5 rounded-xl text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <FloatingCaptureBar
+            hidden={isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen}
+            onOpenCapture={() =>
+              handleOpenCapture(
+                'note',
+                viewMode === 'folders' ? activeFolderViewId || undefined : undefined,
+              )
+            }
+            onQuickSave={handleQuickSave}
+            onPasteLinks={() => void handlePasteLinks()}
+            status={captureStatus}
+          />
+        )}
       </div>
 
-      {/* Direct capture screen */}
+      {/* Direct capture / edit screen */}
       <AnimatePresence>
         {isCaptureOpen && (
           <CaptureSheet
-            key="capture"
+            key={editingItem ? `edit-${editingItem.id}` : 'capture'}
             isOpen={isCaptureOpen}
             onClose={() => {
               setIsCaptureOpen(false);
+              setEditingItem(null);
               setCaptureInitialContent('');
               setCaptureInitialTitle('');
+              setCaptureFolderOverride(undefined);
             }}
-            onSave={handleSaveNewItem}
+            onSave={handleSaveCaptureItem}
             existingItems={items}
             folders={folders}
             onCreateFolder={handleCreateFolder}
             isDark={isDark}
             initialType={captureInitialType}
-            initialFolderId={selectedFolderId || undefined}
+            initialFolderId={captureFolderOverride ?? (selectedFolderId || undefined)}
             initialContent={captureInitialContent}
             initialTitle={captureInitialTitle}
+            editingItem={editingItem}
           />
         )}
       </AnimatePresence>
@@ -855,16 +1230,19 @@ export function App() {
             onTogglePin={handleTogglePin}
             onDelete={handleDeleteItem}
             onUpdateItem={handleUpdateItem}
+            onEdit={handleEditItem}
             onOpenImage={handleOpenImage}
             onOpenWholeView={handleOpenWholeView}
+            onOpenApps={() => setIsAppsOpen(true)}
             folders={folders}
             onCreateFolder={handleCreateFolder}
             isDark={isDark}
+            showAds={showAds}
           />
         )}
       </AnimatePresence>
 
-      {/* Whole View (Full Canvas / Page Reader & Editor for Skills & Markdown) */}
+      {/* Whole View */}
       <AnimatePresence
         onExitComplete={() => {
           if (!isWholeViewOpen) setWholeViewItem(null);
@@ -897,8 +1275,22 @@ export function App() {
             sourceId={lightbox.sourceId}
             isOpen={lightbox.isOpen}
             imageUrl={lightbox.imageUrl}
+            images={lightbox.images}
+            initialIndex={lightbox.initialIndex}
             title={lightbox.title}
             onClose={closeLightbox}
+            isDark={isDark}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Download / Install Apps Modal */}
+      <AnimatePresence>
+        {isAppsOpen && (
+          <GetAppsModal
+            key="get-apps"
+            isOpen={isAppsOpen}
+            onClose={() => setIsAppsOpen(false)}
             isDark={isDark}
           />
         )}

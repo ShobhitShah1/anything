@@ -1,9 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
-import type { SavedItem } from '../types';
 
-export function useCollectionVirtualizer(
-  items: SavedItem[],
+export function useCollectionVirtualizer<T extends { id: string }>(
+  items: readonly T[],
   activeId: string | null,
   masonry = false,
 ) {

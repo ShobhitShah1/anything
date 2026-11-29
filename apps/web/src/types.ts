@@ -4,6 +4,7 @@ export type ItemType =
   | 'instagram_post'
   | 'note'
   | 'secret'
+  | 'credential'
   | 'image'
   | 'link'
   | 'code'
@@ -12,6 +13,7 @@ export type ItemType =
 export interface Folder {
   id: string;
   name: string;
+  parentId?: string;
   icon?: string;
   color?: string;
   createdAt: number;
@@ -91,9 +93,14 @@ export interface SecretItem extends BaseItem {
   notes?: string;
 }
 
+export interface CredentialItem extends BaseItem {
+  type: 'credential';
+}
+
 export interface ImageItem extends BaseItem {
   type: 'image';
   imageUrl: string;
+  additionalImages?: { url: string; aspectRatio?: number }[];
   caption?: string;
   dimensions?: string;
   aspectRatio?: 'square' | 'portrait' | 'landscape';
@@ -113,6 +120,7 @@ export interface CodeItem extends BaseItem {
   code: string;
   language: string;
   description?: string;
+  files?: { path: string; code: string; language: string }[];
 }
 
 export type SavedItem =
@@ -122,8 +130,10 @@ export type SavedItem =
   | NoteItem
   | MarkdownItem
   | SecretItem
+  | CredentialItem
   | ImageItem
   | LinkItem
   | CodeItem;
 
-export type ViewMode = 'masonry' | 'list' | 'focus';
+export type ViewMode = 'masonry' | 'list' | 'focus' | 'folders';
+export type ThemeMode = 'system' | 'light' | 'dark';

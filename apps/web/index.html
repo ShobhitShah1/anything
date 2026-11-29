@@ -7,7 +7,12 @@
         let dark = false;
         try {
           const saved = localStorage.getItem('anything_theme');
-          dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          dark =
+            saved === 'dark'
+              ? true
+              : saved === 'light'
+                ? false
+                : matchMedia('(prefers-color-scheme: dark)').matches;
         } catch {}
         document.documentElement.classList.add(dark ? 'dark' : 'light');
       })();
@@ -25,6 +30,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=folded-a-1" />
     <link rel="icon" type="image/png" sizes="64x64" href="./favicon-64.png?v=folded-a-1" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=folded-a-1" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"

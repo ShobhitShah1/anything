@@ -1,0 +1,29 @@
+{
+  "name": "Anything",
+  "short_name": "Anything",
+  "description": "Save links, notes, images, and ideas in Anything. Keep a collection that makes sense to you.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#0d0d0f",
+  "icons": [
+    {
+      "src": "./favicon-64.png?v=folded-a-1",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "./apple-touch-icon.png?v=folded-a-1",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./anything-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

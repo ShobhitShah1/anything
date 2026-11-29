@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { usePresence, useReducedMotion } from 'framer-motion';
 
 // Native dialogs live in the browser's top layer. Project viewport rectangles
-// directly, so opening and returning use the same coordinates even after scrolling.
+// directly with transform-origin: 0 0 so opening, retargeting, and returning
+// share exact coordinates even after scroll or resize.
 export function useCardExpansion(
   ref: RefObject<HTMLElement | null>,
   id: string | undefined,
@@ -20,13 +21,18 @@ export function useCardExpansion(
   const sourceAnimation = useRef<Animation | null>(null);
   const cycle = useRef(0);
   const finishExit = useRef(safeToRemove);
+
   useLayoutEffect(() => {
     finishExit.current = safeToRemove;
   }, [safeToRemove]);
+
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     const revision = ++cycle.current;
+
+    // 1. Batch ALL DOM reads before mutating any styles or canceling WAAPI.
+    const dialog = element.closest('dialog');
     const source = id
       ? [
           ...document.querySelectorAll<HTMLElement>(`[${sourceAttribute}="${CSS.escape(id)}"]`),
@@ -34,6 +40,7 @@ export function useCardExpansion(
           (candidate) => candidate !== element && !candidate.closest('[data-expansion-snapshot]'),
         )
       : null;
+
     const style = getComputedStyle(element);
     const current = {
       transform: style.transform,
@@ -42,98 +49,120 @@ export function useCardExpansion(
     };
     const editor = cropToSource ? element.querySelector<HTMLElement>('.capture-editor') : null;
     const editorOpacity = editor ? getComputedStyle(editor).opacity : '1';
-    const editorClip = editor ? getComputedStyle(editor).clipPath : 'none';
-    const backdrop = cropToSource
-      ? element.closest('dialog')?.querySelector<HTMLElement>('.capture-backdrop')
-      : null;
-    const backdropOpacity = backdrop ? getComputedStyle(backdrop).opacity : '1';
-    const presentation = element.getBoundingClientRect();
+    const backdrop =
+      dialog?.querySelector<HTMLElement>(
+        cropToSource ? '.capture-backdrop' : '[data-modal-backdrop]',
+      ) ?? null;
+    const backdropOpacity = backdrop ? getComputedStyle(backdrop).opacity : present ? '0' : '1';
+    const sourceOpacity = source ? getComputedStyle(source).opacity : '1';
+    const sourceStyle = source ? getComputedStyle(source) : null;
+    const presentation = snapshot.current ? element.getBoundingClientRect() : null;
     const snapshotOpacity = snapshot.current
       ? getComputedStyle(snapshot.current).opacity
       : present
-        ? 1
-        : 0;
+        ? '1'
+        : '0';
+
     const previous = animation.current;
-    const sourceOpacity = source ? getComputedStyle(source).opacity : '1';
+    const hadPrevious = Boolean(previous);
+
+    // Cancel running animations & clean up stale snapshot, then measure resting target/origin rects.
     previous?.cancel();
     contentAnimation.current?.cancel();
     backdropAnimation.current?.cancel();
     sourceAnimation.current?.cancel();
     snapshotAnimation.current?.cancel();
     snapshot.current?.remove();
-    const target = element.getBoundingClientRect();
+    snapshot.current = null;
+
+    // Force top-left origin for rect-to-rect projection, centered for non-shared panels.
     const origin = source?.getBoundingClientRect();
+    const hasSharedCandidate = Boolean(
+      origin && origin.width > 0 && origin.height > 0 && !reduceMotion,
+    );
+    element.style.transformOrigin = hasSharedCandidate ? '0 0' : 'center center';
+    const target = element.getBoundingClientRect();
+
     if (source && liftedSource.current?.element !== source) {
-      if (liftedSource.current)
+      if (liftedSource.current) {
         liftedSource.current.element.style.visibility = liftedSource.current.visibility;
+      }
       liftedSource.current = { element: source, visibility: source.style.visibility };
+      if (!cropToSource) {
+        source.style.visibility = 'hidden';
+      }
+    } else if (source && !cropToSource) {
       source.style.visibility = 'hidden';
     }
-    const shared = Boolean(origin && origin.width > 0 && origin.height > 0) && !reduceMotion;
+
+    const shared = Boolean(origin && origin.width > 0 && origin.height > 0 && target.width > 0 && target.height > 0) && !reduceMotion;
     const cropInset =
       cropToSource && shared && origin && target.width
         ? Math.max(0, target.height - (origin.height * target.width) / origin.width) / 2
         : 0;
+
     const transform =
-      !reduceMotion &&
-      origin &&
-      origin.width > 0 &&
-      origin.height > 0 &&
-      target.width &&
-      target.height
+      shared && origin
         ? `translate(${origin.left - target.left}px, ${origin.top - target.top - (cropInset * origin.width) / target.width}px) scale(${origin.width / target.width}, ${cropToSource ? origin.width / target.width : origin.height / target.height})`
-        : 'none';
-    // Fold around the center so the visible surface follows a straight path to the dock.
-    const sourceStyle = source ? getComputedStyle(source) : null;
+        : !reduceMotion
+          ? 'translate3d(0, 12px, 0) scale(0.97)'
+          : 'none';
+
+    const scaleRatio = origin && target.width ? target.width / origin.width : 1;
     const crop =
-      cropToSource && shared && origin && source && target.width
-        ? `inset(${cropInset}px 0px ${cropInset}px 0px round ${(['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'] as const).map((key) => (parseFloat(sourceStyle![key]) * target.width) / origin.width + 'px').join(' ')})`
+      cropToSource && shared && origin && sourceStyle
+        ? `inset(${cropInset}px 0px ${cropInset}px 0px round ${(['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'] as const).map((key) => `${(parseFloat(sourceStyle[key]) || 16) * scaleRatio}px`).join(' ')})`
         : 'none';
     const expandedCrop =
-      cropToSource && shared ? `inset(0px 0px 0px 0px round ${style.borderRadius})` : 'none';
-    const timing: KeyframeAnimationOptions = {
-      duration: reduceMotion ? 120 : cropToSource ? (present ? 420 : 300) : 360,
-      easing: cropToSource
+      cropToSource && shared ? `inset(0px 0px 0px 0px round ${style.borderRadius || '24px'})` : 'none';
+
+    const duration = reduceMotion
+      ? 100
+      : cropToSource
         ? present
-          ? 'cubic-bezier(0.77, 0, 0.175, 1)'
-          : 'cubic-bezier(0.23, 1, 0.32, 1)'
-        : 'cubic-bezier(0.32, 0.72, 0, 1)',
+          ? 260
+          : 200
+        : present
+          ? 270
+          : 210;
+
+    const timing: KeyframeAnimationOptions = {
+      duration,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       fill: 'both',
     };
-    const dialog = element.closest('dialog');
+
+    element.style.willChange = 'transform, opacity';
+
+    if (backdrop) {
+      backdropAnimation.current = backdrop.animate(
+        [{ opacity: present && !hadPrevious ? 0 : backdropOpacity }, { opacity: present ? 1 : 0 }],
+        {
+          duration: reduceMotion ? 90 : present ? 180 : 200,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'both',
+        },
+      );
+    }
+
     if (cropToSource) {
-      if (backdrop) {
-        backdropAnimation.current = backdrop.animate(
-          [{ opacity: present && !previous ? 0 : backdropOpacity }, { opacity: present ? 1 : 0 }],
-          present ? { ...timing, duration: reduceMotion ? 120 : 200 } : timing,
-        );
-      }
-      // One opaque surface grows from the real dock. Never scale a blurred clone.
       if (editor) {
         contentAnimation.current = editor.animate(
           present
-            ? [{ opacity: previous ? editorOpacity : 0 }, { opacity: 1 }]
-            : [
-                {
-                  opacity: editorOpacity,
-                  clipPath: editorClip === 'none' ? 'inset(0% 0% 0% 0%)' : editorClip,
-                },
-                {
-                  opacity: shared ? editorOpacity : 0,
-                  clipPath: shared ? 'inset(50% 0% 50% 0%)' : 'none',
-                },
-              ],
+            ? [{ opacity: hadPrevious ? editorOpacity : 0 }, { opacity: 1 }]
+            : [{ opacity: editorOpacity }, { opacity: 0 }],
           present
-            ? { duration: reduceMotion ? 100 : 180, delay: reduceMotion ? 0 : 60, fill: 'both' }
-            : timing,
+            ? { duration: reduceMotion ? 90 : 150, delay: reduceMotion ? 0 : 45, fill: 'both' }
+            : { duration: reduceMotion ? 80 : 120, fill: 'both' },
         );
       }
+
       if (shared && source && liftedSource.current) {
         if (present) {
           source.style.visibility = liftedSource.current.visibility;
           sourceAnimation.current = source.animate(
-            [{ opacity: previous ? sourceOpacity : 1 }, { opacity: 0 }],
-            { duration: 100, fill: 'both' },
+            [{ opacity: hadPrevious ? sourceOpacity : 1 }, { opacity: 0 }],
+            { duration: 90, fill: 'both' },
           );
           void sourceAnimation.current.finished
             .then(() => {
@@ -144,33 +173,46 @@ export function useCardExpansion(
           source.style.visibility = 'hidden';
         }
       }
+
       animation.current = element.animate(
         present
           ? [
-              previous ? current : { transform, opacity: shared ? 1 : 0, clipPath: crop },
+              hadPrevious
+                ? current
+                : { transform, opacity: shared ? 1 : 0, clipPath: crop },
               { transform: 'none', opacity: 1, clipPath: expandedCrop },
             ]
-          : [current, { transform, opacity: shared ? current.opacity : 0, clipPath: crop }],
+          : [
+              current,
+              {
+                transform,
+                opacity: shared ? 1 : 0,
+                clipPath: crop,
+              },
+            ],
         timing,
       );
+
       void animation.current.finished
         .then(() => {
-          if (cycle.current === revision && !present) {
-            // Hide before React cancels the filled transform during unmount.
+          if (cycle.current !== revision) return;
+          element.style.willChange = '';
+          if (!present) {
             element.style.visibility = 'hidden';
             sourceAnimation.current?.cancel();
-            if (liftedSource.current)
+            if (liftedSource.current) {
               liftedSource.current.element.style.visibility = liftedSource.current.visibility;
+            }
             finishExit.current?.();
           }
         })
         .catch(() => {});
       return;
     }
-    const blend = shared && source && dialog && dialog !== element;
+
+    const blend = shared && source && origin && dialog && dialog !== element;
     if (blend && origin) {
-      // Carry the real card's appearance through the handoff instead of snapping
-      // between stretched detail text and the smaller grid preview.
+      // Carry the real card snapshot cleanly through the morph without blurring or double-cloning.
       const clone = source.cloneNode(true) as HTMLElement;
       clone.inert = true;
       clone.dataset.expansionSnapshot = '';
@@ -198,48 +240,67 @@ export function useCardExpansion(
         visibility: 'visible',
         transformOrigin: '0 0',
         overflow: 'hidden',
+        backdropFilter: 'none',
+        willChange: 'transform, opacity',
       });
       dialog.appendChild(clone);
       snapshot.current = clone;
+
       const project = (box: DOMRect) =>
-        `translate(${box.left - origin.left}px, ${box.top - origin.top}px) scale(${box.width / origin.width}, ${cropToSource ? box.width / origin.width : box.height / origin.height})`;
+        `translate(${box.left - origin.left}px, ${box.top - origin.top}px) scale(${box.width / origin.width}, ${box.height / origin.height})`;
+
       snapshotAnimation.current = clone.animate(
         present
           ? [
-              { transform: previous ? project(presentation) : 'none', opacity: snapshotOpacity },
+              {
+                transform: hadPrevious && presentation ? project(presentation) : 'none',
+                opacity: snapshotOpacity,
+              },
               { transform: project(target), opacity: 0 },
             ]
           : [
-              { transform: project(presentation), opacity: snapshotOpacity },
+              {
+                transform: presentation ? project(presentation) : project(target),
+                opacity: snapshotOpacity,
+              },
               { transform: 'none', opacity: 1 },
             ],
         timing,
       );
     }
+
     animation.current = element.animate(
       present
         ? [
-            previous ? current : { transform, opacity: blend || !shared ? 0 : 1, clipPath: crop },
-            { transform: 'none', opacity: 1, clipPath: expandedCrop },
+            hadPrevious
+              ? current
+              : { transform, opacity: blend || !shared ? 0 : 1 },
+            { transform: 'none', opacity: 1 },
           ]
-        : [current, { transform, opacity: blend || !shared ? 0 : 1, clipPath: crop }],
+        : [current, { transform, opacity: blend || !shared ? 0 : 1 }],
       timing,
     );
+
     void animation.current.finished
       .then(() => {
         if (cycle.current !== revision) return;
+        element.style.willChange = '';
         if (present) {
           snapshot.current?.remove();
           snapshot.current = null;
         } else {
-          // Presence waits for the actual native animation, not a competing timer.
+          element.style.visibility = 'hidden';
+          if (liftedSource.current) {
+            liftedSource.current.element.style.visibility = liftedSource.current.visibility;
+          }
           finishExit.current?.();
         }
       })
       .catch(() => {
-        /* A new interaction retargets the in-flight animation. */
+        /* A new interaction retargeted the in-flight animation. */
       });
   }, [id, present, reduceMotion, ref, sourceAttribute, cropToSource]);
+
   useLayoutEffect(
     () => () => {
       cycle.current++;
@@ -249,8 +310,9 @@ export function useCardExpansion(
       backdropAnimation.current?.cancel();
       sourceAnimation.current?.cancel();
       snapshot.current?.remove();
-      if (liftedSource.current)
+      if (liftedSource.current) {
         liftedSource.current.element.style.visibility = liftedSource.current.visibility;
+      }
       animation.current = null;
       liftedSource.current = null;
       snapshot.current = null;

@@ -95,6 +95,24 @@ export function getImmediateLinkPreview(rawUrl: string): LinkPreviewData {
 
   const fallbackFavicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
 
+  if (
+    (domain === 'reddit.com' || domain.endsWith('.reddit.com') || domain === 'redd.it') &&
+    /\/comments\//i.test(parsed.pathname)
+  ) {
+    const slug = parsed.pathname.match(/\/comments\/[^/]+\/([^/]+)/i)?.[1];
+    const title = slug
+      ? decodeURIComponent(slug.replace(/\+/g, ' ')).replace(/[-_]+/g, ' ').trim()
+      : '';
+
+    return {
+      title: title ? title[0].toLocaleUpperCase() + title.slice(1) : 'Reddit post',
+      publisher: 'Reddit',
+      domain,
+      url,
+      favicon: fallbackFavicon,
+    };
+  }
+
   // 1. Direct Image URL (Unsplash, imgur, png, jpg, etc.)
   if (isDirectImageUrl(url)) {
     const filename = url.split('/').pop()?.split('?')[0] || domain;
@@ -313,6 +331,37 @@ async function fetchXPreview(url: string, fallback: LinkPreviewData, signal: Abo
   };
 }
 
+async function fetchRedditPreview(
+  url: string,
+  fallback: LinkPreviewData,
+  signal: AbortSignal,
+  forceFresh: boolean,
+) {
+  try {
+    const data = await fetchJson(
+      `https://www.reddit.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+      signal,
+    );
+    if (typeof data.title !== 'string' || !data.title.trim())
+      throw new Error('Reddit post metadata unavailable.');
+    return {
+      ...fallback,
+      title: data.title,
+      description: typeof data.description === 'string' ? data.description : undefined,
+      author: typeof data.author_name === 'string' ? data.author_name : undefined,
+      imageUrl: safeWebUrl(data.thumbnail_url),
+      publisher: 'Reddit',
+    };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const providers: Promise<LinkPreviewData>[] = [
+      fetchMetadata(url, fallback, signal, forceFresh),
+    ];
+    if (typeof document !== 'undefined') providers.push(fetchHtmlPreview(url, signal));
+    return Promise.any(providers);
+  }
+}
+
 async function fetchVideoPreview(url: string, fallback: LinkPreviewData, signal: AbortSignal) {
   const data = await fetchJson(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, signal);
   if (data.error || typeof data.title !== 'string') throw new Error('Video metadata unavailable.');
@@ -341,6 +390,12 @@ export function fetchLinkPreview(rawUrl: string, forceFresh = false): Promise<Li
       let data: LinkPreviewData;
       if (['x.com', 'twitter.com', 'mobile.twitter.com'].includes(fallback.domain)) {
         data = await fetchXPreview(url, fallback, controller.signal);
+      } else if (
+        fallback.domain === 'reddit.com' ||
+        fallback.domain.endsWith('.reddit.com') ||
+        fallback.domain === 'redd.it'
+      ) {
+        data = await fetchRedditPreview(url, fallback, controller.signal, forceFresh);
       } else if (
         ['youtube.com', 'm.youtube.com', 'youtu.be', 'vimeo.com'].includes(fallback.domain)
       ) {
@@ -407,7 +462,9 @@ export function applyLinkPreview(item: SavedItem, preview: LinkPreviewData): Sav
     return {
       ...item,
       title:
-        !item.title || item.title === item.subreddit || item.title === 'Reddit post'
+        !item.title ||
+        item.title === item.subreddit ||
+        ['Reddit', 'reddit.com', 'Reddit post'].includes(item.title)
           ? preview.title
           : item.title,
       author: preview.author || item.author,
