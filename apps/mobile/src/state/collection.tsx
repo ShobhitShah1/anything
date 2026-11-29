@@ -25,6 +25,7 @@ import { itemUrl } from '../utils/item';
 import { loadText, saveText } from '../utils/device-storage';
 import { GUEST_ITEM_LIMIT, guestLimitReached, GuestLimitError } from '../utils/guest-limit';
 import { deleteLocalCredential } from '../utils/local-credentials';
+import { canShowAds } from '../utils/ad-eligibility';
 import { DEFAULT_FOLDERS, getFolderMeta } from '../shared/utils/storage';
 
 import {
@@ -396,6 +397,11 @@ function useCollectionState(shareOnly: boolean) {
     }
   };
 
+  const pro =
+    !!uid && ((membership?.uid === uid && membership.active) || (__DEV__ && devProUid === uid));
+  const adsEligible = !!uid && membership?.uid === uid && membership.adsEligible === true;
+  const showAds = canShowAds({ shareOnly, authReady, uid, pro, adsEligible });
+
   return {
     data,
     ready,
@@ -406,9 +412,9 @@ function useCollectionState(shareOnly: boolean) {
     user,
     signInPrompt,
     setSignInPrompt,
-    pro:
-      !!uid && ((membership?.uid === uid && membership.active) || (__DEV__ && devProUid === uid)),
-    adsEligible: !!uid && membership?.uid === uid && membership.adsEligible === true,
+    pro,
+    adsEligible,
+    showAds,
     devPro: __DEV__ && !!uid && devProUid === uid,
     setDevPro: (value: boolean) => setDevProUid(__DEV__ && value && uid ? uid : null),
     setMembership,

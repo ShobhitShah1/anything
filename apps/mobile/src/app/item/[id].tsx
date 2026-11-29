@@ -40,6 +40,8 @@ import { downloadImage } from '../../utils/download-image';
 import { captureScroll } from '../../utils/capture-scroll';
 import { fonts, radius, space, type } from '../../theme';
 import { codePreviewMarkdown, languageFromPath } from '../../utils/code-format';
+import { CollectionAd } from '../../components/collection-ad';
+import { noteAdTransition } from '../../services/ads';
 import { readLocalCredential, type LocalCredential } from '../../utils/local-credentials';
 
 export default function ItemDetail() {
@@ -63,7 +65,14 @@ export default function ItemDetail() {
   const hasGallery = item?.type === 'image' && !!item.additionalImages?.length;
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
   const requestedRedditPreview = useRef<string | null>(null);
+  const deletedRef = useRef(false);
   const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (!deletedRef.current) noteAdTransition();
+    };
+  }, []);
   const revealed = revealedId === id;
   const insets = useSafeAreaInsets();
 
@@ -695,6 +704,9 @@ export default function ItemDetail() {
             )}
           </View>
         )}
+        {state.showAds && item.type !== 'secret' && item.type !== 'credential' && (
+          <CollectionAd colors={colors} compact flush />
+        )}
       </ScrollView>
       <Animated.View
         pointerEvents={actionsHidden ? 'none' : 'auto'}
@@ -791,6 +803,7 @@ export default function ItemDetail() {
         }
         onDismiss={() => setDeleting(false)}
         onConfirm={async () => {
+          deletedRef.current = true;
           await state.remove(item.id);
           router.back();
         }}

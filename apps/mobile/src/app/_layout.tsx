@@ -2,7 +2,7 @@ import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import { useEffect, useRef } from 'react';
 import * as SystemUI from 'expo-system-ui';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -17,6 +17,7 @@ import { ShareIntentListener } from '../components/share-intent-listener';
 import { billingClient } from '../services/billing';
 import { hasPro } from '../utils/billing-config';
 import { confirmedFreeAccount } from '../utils/ad-eligibility';
+import { syncAdsEligibility, warmAds } from '../services/ads';
 
 function Routes() {
   const state = useCollection();
@@ -62,6 +63,20 @@ function Routes() {
       client?.removeCustomerInfoUpdateListener(changed);
     };
   }, [uid, setMembership]);
+
+  useEffect(() => {
+    void syncAdsEligibility(state.showAds);
+  }, [state.showAds]);
+
+  useEffect(() => {
+    if (!state.showAds) return;
+
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') warmAds();
+    });
+
+    return () => sub.remove();
+  }, [state.showAds]);
 
   useEffect(() => {
     if (!ready || systemBackgroundSet.current) return;

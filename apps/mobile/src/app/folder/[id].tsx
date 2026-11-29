@@ -35,8 +35,11 @@ import { DeleteSheet } from '../../components/delete-sheet';
 import { FolderCreateButton, FolderTile } from '../../components/folder-tile';
 import { SaveCard, type CardAnchor } from '../../components/save-card';
 import { CollectionCell, CollectionMotion } from '../../components/collection-motion';
+import { CollectionAd } from '../../components/collection-ad';
+import { noteAdTransition } from '../../services/ads';
 import type { Folder as FolderRecord, SavedItem } from '../../shared/types';
 import { fonts, space, type } from '../../theme';
+import { injectFeedAd } from '../../utils/ad-eligibility';
 import { captureScroll } from '../../utils/capture-scroll';
 import { itemImage } from '../../utils/item';
 
@@ -63,9 +66,16 @@ export default function FolderDetail() {
   const [context, setContext] = useState<CardAnchor | null>(null);
   const [contextItem, setContextItem] = useState<SavedItem>();
   const [contextReady, setContextReady] = useState(false);
+  const [adSeed] = useState(() => Math.random());
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
   const actionsHidden = useSharedValue(false);
   const motionEnabled = useSharedValue(false);
+
+  useEffect(() => {
+    return () => {
+      noteAdTransition();
+    };
+  }, []);
   const children = useMemo(
     () =>
       data.folders
@@ -97,9 +107,14 @@ export default function FolderDetail() {
         )
       : availableItems;
   }, [availableItems, existingQuery]);
+  const showFolderAd = state.showAds && !!folder && !sheet && rows.length > 0;
+  const feed = useMemo(
+    () => injectFeedAd(rows, showFolderAd, adSeed),
+    [rows, showFolderAd, adSeed],
+  );
   const gridContentWidth = Math.min(width, 720) - space.md * 2;
   const gridColumns = width >= 800 ? 3 : width >= 350 ? 2 : 1;
-  const columns = rows.length === 1 ? 1 : gridColumns;
+  const columns = rows.length === 1 && !showFolderAd ? 1 : gridColumns;
   const contextReadyCallback = useCallback(() => {
     if (context) liftedId.set(context.id);
     setContextReady(true);
@@ -145,8 +160,8 @@ export default function FolderDetail() {
     };
   });
   const collectionMotion = useMemo(
-    () => ({ enabled: motionEnabled, ids: rows.map((item) => item.id), liftedId }),
-    [motionEnabled, rows, liftedId],
+    () => ({ enabled: motionEnabled, ids: feed.entries.map((entry) => entry.id), liftedId }),
+    [motionEnabled, feed.entries, liftedId],
   );
 
   useEffect(() => {
@@ -217,11 +232,11 @@ export default function FolderDetail() {
       <Stack.Screen options={{ ...headerOptions, title: folder?.name || 'Folder' }} />
       <CollectionMotion value={collectionMotion}>
         <FlashList
-          data={rows}
+          data={feed.entries}
           masonry
           numColumns={columns}
-          keyExtractor={(item) => item.id}
-          getItemType={(item) => item.type}
+          keyExtractor={(entry) => entry.id}
+          getItemType={(entry) => (entry.kind === 'ad' ? 'native_ad' : entry.item.type)}
           contentInsetAdjustmentBehavior="never"
           onScroll={handleScroll}
           scrollEventThrottle={16}
@@ -368,11 +383,30 @@ export default function FolderDetail() {
           }
           ListHeaderComponentStyle={{ width: '100%' }}
           CellRendererComponent={CollectionCell}
-          renderItem={({ item }) => (
+          renderItem={({ item: entry }) => (
             <View style={{ alignItems: 'center' }}>
-              <SaveCard item={item} width={gridContentWidth / columns} onMenu={showContext} />
+              {entry.kind === 'ad' ? (
+                <CollectionAd
+                  colors={colors}
+                  width={gridContentWidth / columns}
+                  slotKey={entry.id}
+                />
+              ) : (
+                <SaveCard
+                  item={entry.item}
+                  width={gridContentWidth / columns}
+                  onMenu={showContext}
+                />
+              )}
             </View>
           )}
+          ListFooterComponent={
+            state.showAds && !!folder && !sheet && rows.length === 0 ? (
+              <View style={{ paddingTop: 12 }}>
+                <CollectionAd colors={colors} compact flush />
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <View
               style={{

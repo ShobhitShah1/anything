@@ -77,7 +77,7 @@ export function ChipRow<T extends string>({
     <ScrollView
       ref={scrollRef}
       horizontal
-      style={{ marginHorizontal: -edgeInset }}
+      style={{ flexGrow: 0, marginHorizontal: -edgeInset }}
       showsHorizontalScrollIndicator={false}
       onLayout={({ nativeEvent }) => setViewportWidth(nativeEvent.layout.width)}
       contentContainerStyle={{ paddingHorizontal: contentInset }}

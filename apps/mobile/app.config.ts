@@ -1,25 +1,16 @@
 import type { ExpoConfig } from 'expo/config';
 
+const DEFAULT_ANDROID_ADMOB_APP_ID = 'ca-app-pub-1572023976353510~6182376253';
 const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
 const compactApk = process.env.EAS_BUILD_PROFILE === 'preview-arm64';
-const productionBuild = process.env.EAS_BUILD_PROFILE === 'production';
-const productionEnvironment = productionBuild || process.env.APP_ENV === 'production';
-const productionAndroidAppId = process.env.ADMOB_ANDROID_APP_ID;
-const productionIosAppId = process.env.ADMOB_IOS_APP_ID;
+const admobAndroidAppId = process.env.ADMOB_ANDROID_APP_ID || DEFAULT_ANDROID_ADMOB_APP_ID;
+const admobIosAppId = process.env.ADMOB_IOS_APP_ID;
 
-const admobAndroidAppId = productionBuild
-  ? productionAndroidAppId
-  : 'ca-app-pub-3940256099942544~3347511713';
-
-const admobIosAppId = productionBuild
-  ? productionIosAppId
-  : 'ca-app-pub-3940256099942544~1458002511';
-
-const productionAdsReady =
-  !!productionAndroidAppId &&
-  !!productionIosAppId &&
-  !!process.env.EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID &&
-  !!process.env.EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID;
+const androidProductionAdsReady = !!admobAndroidAppId;
+const iosProductionAdsReady =
+  !!admobIosAppId &&
+  !!process.env.EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID &&
+  !!process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID;
 
 const config: ExpoConfig = {
   name: 'Anything',
@@ -93,13 +84,13 @@ const config: ExpoConfig = {
         disableAndroid: true,
       },
     ],
-    ...(admobAndroidAppId && admobIosAppId
+    ...(admobAndroidAppId || admobIosAppId
       ? [
           [
             'react-native-google-mobile-ads',
             {
-              androidAppId: admobAndroidAppId,
-              iosAppId: admobIosAppId,
+              ...(admobAndroidAppId ? { androidAppId: admobAndroidAppId } : {}),
+              ...(admobIosAppId ? { iosAppId: admobIosAppId } : {}),
               delayAppMeasurementInit: true,
             },
           ] as [string, Record<string, unknown>],
@@ -129,8 +120,9 @@ const config: ExpoConfig = {
       : []),
   ],
   extra: {
-    admobTestMode: !productionEnvironment,
-    admobEnabled: !productionEnvironment || productionAdsReady,
+    admobEnabled: androidProductionAdsReady || iosProductionAdsReady,
+    admobAndroidEnabled: androidProductionAdsReady,
+    admobIosEnabled: iosProductionAdsReady,
     eas: { projectId: '46845190-3f80-495e-ba63-a888e2fdb9c7' },
   },
 };

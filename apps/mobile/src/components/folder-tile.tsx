@@ -8,7 +8,6 @@ import { getItemTitle } from '../shared/utils/itemTitle';
 import { imageSet, itemImage, itemText } from '../utils/item';
 import { useCollection } from '../state/collection';
 import { MarkdownContent } from './markdown-content';
-import { BrandMark } from './brand-mark';
 import { FolderAppIcon } from './folder-app-icon';
 import { fonts, type } from '../theme';
 

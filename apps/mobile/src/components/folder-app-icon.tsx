@@ -1,17 +1,9 @@
-import Svg, {
-  Path,
-  Rect,
-  Circle,
-  Polygon,
-  G,
-  Defs,
-  RadialGradient,
-  Stop,
-} from 'react-native-svg';
+import Svg, { Path, Rect, Circle, Polygon, G, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useId } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import type { Folder as FolderRecord } from '../shared/types';
 import { getFolderAppKey } from '../shared/utils/storage';
+import { BrandMark } from './brand-mark';
 
 export interface FolderAppIconProps {
   folder?: FolderRecord | { icon?: string; name?: string; color?: string } | string | null;
@@ -181,71 +173,7 @@ export function FolderAppIcon({ folder, size = 20, style }: FolderAppIconProps) 
         </Svg>
       );
 
-    case 'code':
-      return (
-        <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-          <Rect width={24} height={24} rx={6} fill="#1E293B" stroke="#334155" strokeWidth={0.5} />
-          <Path
-            d="M8.5 7.5L4 12l4.5 4.5m7-9l4.5 4.5-4.5 4.5m-3-11l-2 13"
-            stroke="#38BDF8"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-      );
-
-    case 'design':
-      return (
-        <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-          <Rect width={24} height={24} rx={6} fill="#7C3AED" />
-          <Path
-            d="M12 3l7 7-9 9-4 1 1-4 9-9zm0 0L7 8"
-            stroke="#FFFFFF"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-      );
-
-    case 'read':
-      return (
-        <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-          <Rect width={24} height={24} rx={6} fill="#D97706" />
-          <Path
-            d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"
-            stroke="#FFFFFF"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-      );
-
-    case 'sparkles':
-      return (
-        <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-          <Rect width={24} height={24} rx={6} fill="#E11D48" />
-          <Path
-            d="M12 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4zm6 13l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z"
-            fill="#FFFFFF"
-          />
-        </Svg>
-      );
-
     default:
-      return (
-        <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
-          <Rect width={24} height={24} rx={6} fill="#475569" />
-          <Path
-            d="M5 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5z"
-            fill="#FFFFFF"
-          />
-        </Svg>
-      );
+      return <BrandMark size={size} />;
   }
 }

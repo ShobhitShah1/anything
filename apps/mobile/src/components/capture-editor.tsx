@@ -42,6 +42,8 @@ import { fonts, radius, space, type } from '../theme';
 import { hasSupportedCodeExtension, languageFromPath } from '../utils/code-format';
 import { normalizeUrl } from '../shared/utils/fetchPreview';
 import { getFolderAppKey } from '../shared/utils/storage';
+import { noteAdTransition } from '../services/ads';
+import { CollectionAd } from './collection-ad';
 import {
   readLocalCredential,
   saveLocalCredential,
@@ -491,6 +493,7 @@ export function CaptureEditor() {
       } else {
         close();
       }
+      noteAdTransition();
     } catch (error) {
       setError(
         error instanceof Error ? error.message : 'Could not save. Your draft is still here.',
@@ -527,7 +530,7 @@ export function CaptureEditor() {
           paddingHorizontal: space.lg,
           paddingTop: topInset + 4,
           gap: 12,
-          paddingBottom: insets.bottom + 110,
+          paddingBottom: insets.bottom + 96,
           maxWidth: 720,
           width: '100%',
           alignSelf: 'center',
@@ -1309,6 +1312,11 @@ export function CaptureEditor() {
             </View>
           )}
         </View>
+        {state.showAds && (
+          <View style={{ paddingTop: 4 }}>
+            <CollectionAd colors={colors} compact flush />
+          </View>
+        )}
       </KeyboardAwareScrollView>
       <KeyboardStickyView
         offset={{ opened: insets.bottom }}

@@ -149,12 +149,12 @@ Type checking gives Node a larger stack because the SDK’s combined native UI t
 
 ### AdMob and Expo Update setup
 
-AdMob is a single custom native ad at the end of the default collection, shown only for signed-in accounts that both the Worker and RevenueCat confirm are free and only after consent allows ad requests. Premium, filtered, searched, selected, and folder views do not show it. Development and preview builds use Google's test app/ad IDs. Expo Go cannot load this native module; install a new development or preview build to try it.
+AdMob renders custom native ads and frequency-capped interstitials for free signed-in and guest users after consent allows ad requests; Anything Pro accounts do not see ads. Development (`__DEV__`) uses AdMob's `TestIds` ad units, while release builds use the live Android unit IDs in `app.config.ts` and `src/services/ads.ts`. Expo Go cannot load this native module; install a development or release build to test it.
 
-Before enabling production ads:
+Before releasing on iOS or updating ad units:
 
-1. Create Android and iOS apps in AdMob, then create one native ad unit per platform.
-2. Add `ADMOB_ANDROID_APP_ID`, `ADMOB_IOS_APP_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID`, and `EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID` to the EAS `production` environment. Production ads remain disabled unless all four are present.
+1. Ensure the Android and iOS apps and native + interstitial ad units exist in AdMob.
+2. Add `ADMOB_ANDROID_APP_ID`, `ADMOB_IOS_APP_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID`, `EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID`, and `EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID` to EAS or `.env` as needed.
 3. Configure the applicable privacy and consent messages in AdMob's Privacy & messaging, and declare that the Play app contains ads. Rebuild after changing native app IDs.
 
 Expo Update is configured for the linked `anything` project. The `appVersion` runtime policy keeps updates on the same native app version; bump `version` in `app.config.ts` and create a new build after native code or native configuration changes. Existing installs need a new build once to receive the update URL and channel.

@@ -30,9 +30,11 @@ import { useScrollHeader } from '../components/use-scroll-header';
 import { Feedback } from '../components/feedback';
 import { DeleteSheet } from '../components/delete-sheet';
 import { FolderCreateButton, FolderTile } from '../components/folder-tile';
+import { CollectionAd } from '../components/collection-ad';
 import type { Folder as FolderRecord, SavedItem } from '../shared/types';
 import { useCollection } from '../state/collection';
 import { Action, CollectionSearch, Field, HeaderBackTitle, IconButton } from '../components/ui';
+import { injectFeedAd } from '../utils/ad-eligibility';
 import { captureScroll } from '../utils/capture-scroll';
 import { fonts, space, type } from '../theme';
 
@@ -40,7 +42,7 @@ const FOLDER_PANEL_TRANSITION = LinearTransition.springify().dampingRatio(0.82).
 
 export default function Folders() {
   const { targetRef, topInset, onScroll, options: headerOptions } = useScrollHeader('Folders');
-  const { data, colors, addFolder, commit } = useCollection();
+  const { data, colors, showAds, addFolder, commit } = useCollection();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -53,6 +55,7 @@ export default function Folders() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [adSeed] = useState(() => Math.random());
   const reduced = useReducedMotion();
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
   const actionsHidden = useSharedValue(false);
@@ -154,6 +157,10 @@ export default function Folders() {
       ),
     [data.folders, query],
   );
+  const feed = useMemo(
+    () => injectFeedAd(folders, showAds && !query && folders.length > 0, adSeed),
+    [folders, showAds, query, adSeed],
+  );
   const openForm = (folder?: FolderRecord) => {
     setEditing(folder);
     setName(folder?.name || '');
@@ -197,12 +204,11 @@ export default function Folders() {
       <FlatList
         accessibilityElementsHidden={formOpen}
         importantForAccessibility={formOpen ? 'no-hide-descendants' : 'auto'}
-        data={folders}
+        data={feed.entries}
         numColumns={2}
-        keyExtractor={(folder) => folder.id}
+        keyExtractor={(entry) => entry.id}
         contentInsetAdjustmentBehavior="never"
         onScroll={handleScroll}
-
         scrollEventThrottle={16}
         scrollIndicatorInsets={{ top: topInset }}
         keyboardShouldPersistTaps="handled"
@@ -229,7 +235,16 @@ export default function Folders() {
             />
           </View>
         }
-        renderItem={({ item: folder }) => {
+        renderItem={({ item: entry }) => {
+          if (entry.kind === 'ad') {
+            return (
+              <View style={{ width: tileWidth, marginBottom: 18 }}>
+                <CollectionAd colors={colors} width={tileWidth + 12} flush slotKey={entry.id} />
+              </View>
+            );
+          }
+
+          const folder = entry.item;
           const saves = grouped.get(folder.id) || [];
           const childCount = childCounts.get(folder.id) || 0;
 
@@ -245,6 +260,7 @@ export default function Folders() {
             />
           );
         }}
+        ListFooterComponent={undefined}
         ListEmptyComponent={
           <View
             style={{

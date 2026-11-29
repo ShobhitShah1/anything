@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { guestLimitReached, GuestLimitError } from './guest-limit.ts';
+import { canShowAds } from './ad-eligibility.ts';
 
 const items = (count) =>
   Array.from({ length: count }, (_, id) => ({ id: String(id), type: 'note' }));
@@ -73,6 +74,7 @@ function collection(count, loginSucceeds = true, development = true) {
           },
         };
       if (name === '../theme') return { palettes: { light: {} } };
+      if (name === '../utils/ad-eligibility') return { canShowAds };
       if (name === '../utils/collection-data') return { emptyCollection: empty };
       if (name === '../utils/guest-limit') return { guestLimitReached, GuestLimitError };
       if (name === '../utils/device-storage')

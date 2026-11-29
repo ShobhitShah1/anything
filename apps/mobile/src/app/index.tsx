@@ -72,6 +72,8 @@ import { MarkdownContent } from '../components/markdown-content';
 import { AiResponseStatus } from '../components/ai-response-status';
 import { WelcomeScene } from '../components/welcome-scene';
 import { CollectionAd } from '../components/collection-ad';
+import { noteAdTransition } from '../services/ads';
+import { injectFeedAd, type FeedEntry } from '../utils/ad-eligibility';
 import type { SavedItem } from '../shared/types';
 import { fonts, space, type } from '../theme';
 
@@ -124,11 +126,12 @@ export default function Home() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [context, setContext] = useState<CardAnchor | null>(null);
   const [contextReady, setContextReady] = useState(false);
+  const [adSeed] = useState(() => Math.random());
 
   const quickRef = useRef<TextInputInstance>(null);
   const responseRef = useRef<ScrollViewInstance>(null);
   const followResponse = useRef(true);
-  const listRef = useRef<FlashListRef<SavedItem>>(null);
+  const listRef = useRef<FlashListRef<FeedEntry<SavedItem>>>(null);
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
 
   const liftedId = useSharedValue<string | null>(null);
@@ -382,7 +385,8 @@ export default function Home() {
     );
     const targetWidth = Math.min(520, width - 32);
     const targetHeight = 56;
-    const targetY = captureHeight / 2 - insets.bottom - 12 - targetHeight / 2;
+    const baseHeight = captureHeight + 4;
+    const targetY = captureHeight / 2 - insets.bottom - 12 - targetHeight / 2 - 2;
     return {
       opacity: interpolate(progress, [0, 1], [captureVisibility.get(), 1]),
       borderRadius: interpolate(progress, [0, 1], [0, 32]),
@@ -393,8 +397,8 @@ export default function Home() {
             frame.translateY * (1 - progress) +
             (targetY + keyboard.height.get() + insets.bottom * keyboard.progress.get()) * progress,
         },
-        { scaleX: interpolate(progress, [0, 1], [1, targetWidth / width]) },
-        { scaleY: interpolate(progress, [0, 1], [1, targetHeight / captureHeight]) },
+        { scaleX: interpolate(progress, [0, 1], [(width + 4) / width, targetWidth / width]) },
+        { scaleY: interpolate(progress, [0, 1], [1, targetHeight / baseHeight]) },
       ],
     };
   });
@@ -463,8 +467,11 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [items, layout, motionEnabled]);
 
-  // Keep the ad setup intact, but hide its collection placement for now.
-  const showCollectionAd = false;
+  const showCollectionAd = state.showAds && !selecting && !query && items.length > 0;
+  const feed = useMemo(
+    () => injectFeedAd(items, showCollectionAd, adSeed),
+    [items, showCollectionAd, adSeed],
+  );
 
   const quickSave = async (draft?: string) => {
     if (saving) return;
@@ -494,6 +501,7 @@ export default function Home() {
       ai.reset();
       setQuickText('');
       dismissCapture();
+      noteAdTransition();
     } catch (error) {
       state.setError(error instanceof Error ? error.message : 'Could not save these links.');
     } finally {
@@ -510,8 +518,8 @@ export default function Home() {
   }, [rendered, ai.generated]);
 
   const collectionMotion = useMemo(
-    () => ({ enabled: motionEnabled, ids: items.map((item) => item.id), liftedId }),
-    [motionEnabled, items, liftedId],
+    () => ({ enabled: motionEnabled, ids: feed.entries.map((entry) => entry.id), liftedId }),
+    [motionEnabled, feed.entries, liftedId],
   );
 
   const folderName = data.folders.find((value) => value.id === folder)?.name;
@@ -817,12 +825,12 @@ export default function Home() {
               ref={listRef}
               extraData={listExtraData}
               CellRendererComponent={CollectionCell}
-              data={items}
+              data={feed.entries}
               masonry={layout === 'grid'}
               numColumns={columns}
               maxItemsInRecyclePool={18}
-              keyExtractor={(item) => item.id}
-              getItemType={(item) => item.type}
+              keyExtractor={(entry) => entry.id}
+              getItemType={(entry) => (entry.kind === 'ad' ? 'native_ad' : entry.item.type)}
               contentInsetAdjustmentBehavior="never"
               onScroll={handleScroll}
               scrollEventThrottle={16}
@@ -839,23 +847,38 @@ export default function Home() {
                 alignSelf: 'center',
               }}
               ListHeaderComponent={controls}
-              ListFooterComponent={showCollectionAd ? <CollectionAd colors={colors} /> : null}
-              renderItem={({ item }) => (
-                <View style={{ alignItems: 'center' }}>
-                  <SaveCard
-                    item={item}
-                    width={
-                      (Math.min(width, layout === 'focus' ? 680 : 1200) - space.md * 2) / columns
-                    }
-                    list={layout === 'list'}
-                    hidden={hiddenId === item.id}
-                    selecting={selecting}
-                    selected={selectedSet.has(item.id)}
-                    onSelect={toggleCard}
-                    onMenu={showContext}
-                  />
-                </View>
-              )}
+              renderItem={({ item: entry }) => {
+                const colWidth =
+                  (Math.min(width, layout === 'focus' ? 680 : 1200) - space.md * 2) / columns;
+
+                if (entry.kind === 'ad') {
+                  return (
+                    <View style={{ alignItems: 'center' }}>
+                      <CollectionAd
+                        colors={colors}
+                        width={colWidth}
+                        list={layout === 'list'}
+                        slotKey={entry.id}
+                      />
+                    </View>
+                  );
+                }
+
+                return (
+                  <View style={{ alignItems: 'center' }}>
+                    <SaveCard
+                      item={entry.item}
+                      width={colWidth}
+                      list={layout === 'list'}
+                      hidden={hiddenId === entry.item.id}
+                      selecting={selecting}
+                      selected={selectedSet.has(entry.item.id)}
+                      onSelect={toggleCard}
+                      onMenu={showContext}
+                    />
+                  </View>
+                );
+              }}
               ListEmptyComponent={
                 <View
                   style={{
@@ -974,8 +997,8 @@ export default function Home() {
             position: 'absolute',
             left: 0,
             right: 0,
-            bottom: 0,
-            height: captureOpen ? fullPanelHeight : captureHeight,
+            bottom: -4,
+            height: (captureOpen ? fullPanelHeight : captureHeight) + 4,
             zIndex: 5,
             backgroundColor: colors.paper,
             borderTopColor: colors.line,

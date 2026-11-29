@@ -13,6 +13,7 @@ import { DeleteSheet } from '../components/delete-sheet';
 import { Action, Section, GoogleMark } from '../components/ui';
 import { BrandMark } from '../components/brand-mark';
 import { PlusCard } from '../components/plus-card';
+import { CollectionAd } from '../components/collection-ad';
 import { WebShowcaseCard } from '../components/web-showcase-card';
 import { useScrollHeader } from '../components/use-scroll-header';
 import { radius, space, type } from '../theme';
@@ -433,6 +434,7 @@ export default function Settings() {
           </View>
         </Section>
         <WebShowcaseCard />
+        {state.showAds && <CollectionAd colors={colors} compact flush />}
         <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
           <Pressable
             accessibilityRole="button"
