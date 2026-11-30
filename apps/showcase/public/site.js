@@ -29,8 +29,6 @@ try {
       node.hidden = true;
     });
   }
-  if (safeWebUrl(config.links?.googlePlay) || safeWebUrl(config.links?.appStore))
-    document.querySelector('#mobile-availability').hidden = true;
   const email = safeEmail(config.operator?.supportEmail);
   for (const node of document.querySelectorAll('[data-contact]'))
     if (email) {

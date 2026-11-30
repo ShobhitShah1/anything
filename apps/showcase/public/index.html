@@ -11,7 +11,7 @@
     <title>Anything — A space for your finds</title>
     <link rel="icon" type="image/png" href="assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="site.css" />
-    <link rel="stylesheet" href="home.css?v=20261027-fit" />
+    <link rel="stylesheet" href="home.css?v=20261130-capture" />
     <script src="site.js" type="module"></script>
   </head>
   <body class="home">
@@ -21,7 +21,7 @@
         ><span class="site-symbol" aria-hidden="true"></span>anything.</a
       >
       <nav aria-label="Main">
-        <a href="#collection">Explore</a><a href="#anywhere">Mobile + web</a>
+        <a href="#collection">Collection</a><a href="#anywhere">Android</a>
       </nav>
       <a class="header-action" data-link="webApp" hidden
         >Open app <span aria-hidden="true">↗</span></a
@@ -62,80 +62,47 @@
         <div class="product-stage wrap" id="collection">
           <figure class="web-preview">
             <img
-              src="assets/web-collection-1d403b273595.png"
-              width="1965"
-              height="1244"
-              alt="Anything collection in the web app"
+              src="assets/web-collection-b98342b550da.jpg"
+              width="5120"
+              height="3200"
+              alt="Anything on the web showing a collection of saved design and art posts"
               fetchpriority="high"
             />
           </figure>
         </div>
       </section>
       <section class="screen-gallery" id="anywhere" aria-labelledby="gallery-title">
-        <div class="wrap gallery-heading reveal">
-          <h2 id="gallery-title">In your <em>pocket.</em></h2>
-          <span id="mobile-availability">Mobile release in progress</span>
-        </div>
-        <div class="wrap screen-grid">
-          <figure class="screen-study reveal">
-            <figcaption><h3>Collection</h3></figcaption>
-            <div class="screen-image">
-              <img
-                src="assets/mobile-home.png"
-                width="1080"
-                height="2400"
-                alt="Anything Android: your collection"
-                loading="lazy"
-              />
-            </div>
+        <div class="wrap mobile-showcase reveal">
+          <h2 class="pocket-title" id="gallery-title"><span>In your</span> <em>pocket.</em></h2>
+          <div class="pocket-download">
+            <p>Save links, images, and text from the Android share sheet.</p>
+            <a
+              class="button"
+              data-link="googlePlay"
+              href="https://play.google.com/store/apps/details?id=app.anything.mobile"
+              >Get it on Google Play</a
+            >
+          </div>
+          <figure class="mobile-composition">
+            <img
+              src="assets/mobile-home.png"
+              width="1080"
+              height="2400"
+              alt="The Anything mobile app showing search, filters, and saved posts"
+              loading="lazy"
+            />
           </figure>
-          <figure class="screen-study reveal">
-            <figcaption><h3>Saved post</h3></figcaption>
-            <div class="screen-image">
-              <img
-                src="assets/mobile-detail.png"
-                width="1080"
-                height="2400"
-                alt="Anything Android: the full story"
-                loading="lazy"
-              />
-            </div>
-          </figure>
-          <figure class="screen-study reveal">
-            <figcaption><h3>Folders</h3></figcaption>
-            <div class="screen-image">
+          <figure class="pocket-folder-detail">
+            <div class="pocket-folder-crop">
               <img
                 src="assets/mobile-folders.png"
                 width="1080"
                 height="2400"
-                alt="Anything Android: a little order"
+                alt="Two folders in Anything, one with a saved image"
                 loading="lazy"
               />
             </div>
-          </figure>
-          <figure class="screen-study reveal">
-            <figcaption><h3>Search</h3></figcaption>
-            <div class="screen-image">
-              <img
-                src="assets/mobile-search.png"
-                width="1080"
-                height="2400"
-                alt="Anything Android: find it again"
-                loading="lazy"
-              />
-            </div>
-          </figure>
-          <figure class="screen-study reveal">
-            <figcaption><h3>Capture</h3></figcaption>
-            <div class="screen-image">
-              <img
-                src="assets/mobile-capture.png"
-                width="1080"
-                height="2400"
-                alt="Anything Android: keep something"
-                loading="lazy"
-              />
-            </div>
+            <figcaption>Group related saves in folders.</figcaption>
           </figure>
         </div>
       </section>
@@ -250,7 +217,14 @@
               <ul class="col-list" role="list">
                 <li><a data-link="webApp" href="#collection">Web application</a></li>
                 <li><a href="#collection">Features</a></li>
-                <li><a href="#anywhere">Mobile app</a></li>
+                <li>
+                  <a data-link="googlePlay" href="https://play.google.com/store/apps/details?id=app.anything.mobile"
+                    >Android app</a
+                  >
+                </li>
+                <li>
+                  <a href="https://anything.universallabs.space/anything-extension.zip">Browser extension</a>
+                </li>
                 <li>
                   <a
                     data-link="sourceCode"
@@ -259,9 +233,6 @@
                     rel="noopener noreferrer"
                     >Source code</a
                   >
-                </li>
-                <li>
-                  <span class="col-item-muted" data-fallback="googlePlay">Android (Preview)</span>
                 </li>
               </ul>
             </div>
