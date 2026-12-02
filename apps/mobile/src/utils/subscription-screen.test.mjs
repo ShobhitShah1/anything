@@ -203,8 +203,8 @@ test('policy links open the public pages and the gradient and fixed typography r
   for (const { node } of nodes.filter(({ node }) => node.props.accessibilityRole === 'link'))
     node.props.onPress();
   assert.deepEqual(opened, [
-    'https://shobhitshah1.github.io/anything/about/terms.html',
-    'https://shobhitshah1.github.io/anything/about/privacy.html',
+    'https://anything.universallabs.space/about/terms.html',
+    'https://anything.universallabs.space/about/privacy.html',
   ]);
   assert.equal(nodes.filter(({ node }) => node.type === 'Gradient').length, 1);
   assert.ok(

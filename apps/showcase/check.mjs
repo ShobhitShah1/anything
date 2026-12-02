@@ -44,20 +44,30 @@ deletion.legal.accountDeletionRequestsEnabled = true;
 assert.ok(
   renderLegalPage(deletion, 'delete-account').includes('mailto:privacy@example.com?subject='),
 );
-for (const filename of await readdir(root))
-  if (filename.endsWith('.html')) {
-    const html = await readFile(resolve(root, filename), 'utf8');
-    assert.match(html, /<title>/);
-    assert.match(html, /name="viewport"/);
-    for (const [, reference] of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
-      if (/^(https?:|mailto:|data:)/.test(reference)) continue;
-      const path = resolve(dirname(resolve(root, filename)), reference.split(/[?#]/)[0]);
-      assert.ok(
-        (await stat(path)).isFile() || (await stat(path)).isDirectory(),
-        `${filename}: missing ${reference}`,
-      );
-    }
+async function listHtmlFiles(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) files.push(...(await listHtmlFiles(full)));
+    else if (entry.name.endsWith('.html')) files.push(full);
   }
+  return files;
+}
+
+for (const fullPath of await listHtmlFiles(root)) {
+  const html = await readFile(fullPath, 'utf8');
+  assert.match(html, /<title>/);
+  assert.match(html, /name="viewport"/);
+  for (const [, reference] of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+    if (/^(https?:|mailto:|data:)/.test(reference)) continue;
+    const path = resolve(dirname(fullPath), reference.split(/[?#]/)[0]);
+    assert.ok(
+      (await stat(path)).isFile() || (await stat(path)).isDirectory(),
+      `${fullPath}: missing ${reference}`,
+    );
+  }
+}
 console.log('Website checks passed: links/assets, policy completeness gates, URL/email safety.');
 console.log(
   legalReady(config)

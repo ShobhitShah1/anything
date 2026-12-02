@@ -256,7 +256,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               isDark={isDark}
             />
 
-            <span className="text-xs text-zinc-400">{formattedDate}</span>
+            <span className="text-xs text-zinc-400 whitespace-nowrap">{formattedDate}</span>
           </div>
 
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
@@ -868,7 +868,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   }`}
                 >
                   {item.favicon && <img src={item.favicon} alt="" className="w-4 h-4 rounded-xs" />}
-                  <span>{platform ? `Open in ${platform}` : `Visit ${item.domain || 'Website'}`}</span>
+                  <span>
+                    {platform ? `Open in ${platform}` : `Visit ${item.domain || 'Website'}`}
+                  </span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
               </div>

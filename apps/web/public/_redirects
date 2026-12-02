@@ -1,2 +1,4 @@
 /about /about/ 301
+/blog /about/blog/ 301
+/blog/* /about/blog/:splat 301
 /* /index.html 200

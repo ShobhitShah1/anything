@@ -31,10 +31,9 @@ import {
 } from '../services/subscription';
 
 const terms =
-  process.env.EXPO_PUBLIC_TERMS_URL || 'https://shobhitshah1.github.io/anything/about/terms.html';
+  process.env.EXPO_PUBLIC_TERMS_URL || 'https://anything.universallabs.space/about/terms.html';
 const privacy =
-  process.env.EXPO_PUBLIC_PRIVACY_URL ||
-  'https://shobhitshah1.github.io/anything/about/privacy.html';
+  process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://anything.universallabs.space/about/privacy.html';
 
 export default function Subscription() {
   const { user } = useCollection();
@@ -345,7 +344,9 @@ function Membership() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <Stack.Screen options={{ headerShown: false, statusBarStyle: state.dark ? 'light' : 'dark' }} />
+      <Stack.Screen
+        options={{ headerShown: false, statusBarStyle: state.dark ? 'light' : 'dark' }}
+      />
       <MembershipBackdrop />
       <View
         pointerEvents="none"
@@ -372,10 +373,9 @@ function Membership() {
           style={{
             position: 'absolute',
             inset: 0,
-            experimental_backgroundImage:
-              state.dark
-                ? 'linear-gradient(to right, rgba(13,13,15,0.8) 0%, rgba(13,13,15,0.7) 55%, rgba(13,13,15,0) 100%), linear-gradient(to bottom, rgba(13,13,15,0) 75%, #0d0d0f 100%)'
-                : 'linear-gradient(to right, rgba(244,245,247,0.42) 0%, rgba(244,245,247,0.24) 55%, rgba(244,245,247,0) 100%), linear-gradient(to bottom, rgba(244,245,247,0) 75%, #f4f5f7 100%)',
+            experimental_backgroundImage: state.dark
+              ? 'linear-gradient(to right, rgba(13,13,15,0.8) 0%, rgba(13,13,15,0.7) 55%, rgba(13,13,15,0) 100%), linear-gradient(to bottom, rgba(13,13,15,0) 75%, #0d0d0f 100%)'
+              : 'linear-gradient(to right, rgba(244,245,247,0.42) 0%, rgba(244,245,247,0.24) 55%, rgba(244,245,247,0) 100%), linear-gradient(to bottom, rgba(244,245,247,0) 75%, #f4f5f7 100%)',
           }}
         />
       </View>
@@ -730,7 +730,6 @@ function Membership() {
             </View>
           </View>
         )}
-
       </ScrollView>
       <View
         style={{
@@ -738,10 +737,9 @@ function Membership() {
           paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 8),
           backgroundColor: 'transparent',
-          experimental_backgroundImage:
-            state.dark
-              ? 'linear-gradient(to bottom, rgba(13,13,15,0) 0%, rgba(13,13,15,0.95) 55%, #0d0d0f 100%)'
-              : 'linear-gradient(to bottom, rgba(244,245,247,0) 0%, rgba(244,245,247,0.95) 55%, #f4f5f7 100%)',
+          experimental_backgroundImage: state.dark
+            ? 'linear-gradient(to bottom, rgba(13,13,15,0) 0%, rgba(13,13,15,0.95) 55%, #0d0d0f 100%)'
+            : 'linear-gradient(to bottom, rgba(244,245,247,0) 0%, rgba(244,245,247,0.95) 55%, #f4f5f7 100%)',
         }}
       >
         <View style={{ maxWidth: 512, width: '100%', alignSelf: 'center' }}>

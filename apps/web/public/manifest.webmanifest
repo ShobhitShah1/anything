@@ -7,6 +7,14 @@
   "display": "standalone",
   "background_color": "#f4f5f7",
   "theme_color": "#0d0d0f",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "play",
+      "url": "https://play.google.com/store/apps/details?id=app.anything.mobile",
+      "id": "app.anything.mobile"
+    }
+  ],
   "icons": [
     {
       "src": "./favicon-64.png?v=folded-a-1",

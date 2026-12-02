@@ -29,14 +29,7 @@ import { FolderDropdown } from './components/FolderDropdown';
 import { useCloudAccount } from './hooks/useCloudAccount';
 import { readClipboardSafely, autoDetectClipboardContent } from './utils/clipboard';
 import { createQuickCaptures } from './utils/quickCapture';
-import {
-  ClipboardCheck,
-  AlertCircle,
-  Pin,
-  Trash2,
-  X,
-  CheckSquare,
-} from 'lucide-react';
+import { ClipboardCheck, AlertCircle, Pin, Trash2, X, CheckSquare } from 'lucide-react';
 
 function readInitialThemeMode(): ThemeMode {
   try {
@@ -196,17 +189,14 @@ export function App() {
     saveFolders(folders);
   }, [folders]);
 
-  const handleOpenCapture = useCallback(
-    (type: ItemType = 'note', folderOverride?: string) => {
-      setEditingItem(null);
-      setCaptureInitialType(type);
-      setCaptureInitialContent('');
-      setCaptureInitialTitle('');
-      setCaptureFolderOverride(folderOverride);
-      setIsCaptureOpen(true);
-    },
-    [],
-  );
+  const handleOpenCapture = useCallback((type: ItemType = 'note', folderOverride?: string) => {
+    setEditingItem(null);
+    setCaptureInitialType(type);
+    setCaptureInitialContent('');
+    setCaptureInitialTitle('');
+    setCaptureFolderOverride(folderOverride);
+    setIsCaptureOpen(true);
+  }, []);
 
   const handleOpenStudioWithContent = useCallback(
     (type: ItemType, content: string, title?: string) => {
@@ -380,11 +370,7 @@ export function App() {
     [setItems],
   );
 
-  const handleSaveCaptureItem = (
-    savedItem: SavedItem,
-    enrichPreview = false,
-    isEdit = false,
-  ) => {
+  const handleSaveCaptureItem = (savedItem: SavedItem, enrichPreview = false, isEdit = false) => {
     if (isEdit) {
       handleUpdateItem(savedItem);
       setToast({ message: 'Changes saved' });
@@ -681,9 +667,7 @@ export function App() {
 
   const handleAssignItemsToFolder = (itemIds: string[], folderId: string) => {
     const idSet = new Set(itemIds);
-    setItems((prev) =>
-      prev.map((item) => (idSet.has(item.id) ? { ...item, folderId } : item)),
-    );
+    setItems((prev) => prev.map((item) => (idSet.has(item.id) ? { ...item, folderId } : item)));
     setToast({
       message: `Moved ${itemIds.length} ${itemIds.length === 1 ? 'find' : 'finds'} to folder`,
     });
@@ -848,7 +832,9 @@ export function App() {
           searchQuery={searchQuery}
           searchPlaceholder={
             viewMode === 'folders'
-              ? activeFolderViewId ? 'Search this folder…' : 'Search folders…'
+              ? activeFolderViewId
+                ? 'Search this folder…'
+                : 'Search folders…'
               : 'Search your saves…'
           }
           onSearchChange={setSearchQuery}
@@ -871,7 +857,7 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.16 }}
-              className="fixed top-20 right-4 sm:right-7 z-50 max-w-sm pointer-events-none"
+              className="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] sm:w-auto sm:translate-x-0 sm:left-auto sm:bottom-auto sm:top-20 sm:right-7 z-50 max-w-sm pointer-events-none"
             >
               <div
                 role="status"
@@ -918,7 +904,7 @@ export function App() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-lg w-full px-4"
+              className="fixed bottom-24 sm:bottom-auto sm:top-20 left-1/2 -translate-x-1/2 z-50 max-w-lg w-full px-4"
             >
               <div
                 className={`p-4 rounded-2xl border shadow-xl flex items-center justify-between gap-3 text-sm ${
@@ -1126,9 +1112,7 @@ export function App() {
                   className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] cursor-pointer"
                 >
                   <CheckSquare className="w-3.5 h-3.5" />
-                  <span>
-                    {selectedIds.size} selected
-                  </span>
+                  <span>{selectedIds.size} selected</span>
                 </button>
               </div>
 

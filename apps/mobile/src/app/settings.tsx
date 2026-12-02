@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
 import { BlurTargetView } from 'expo-blur';
 import Image from 'react-native-fast-image';
@@ -18,7 +18,11 @@ import { CollectionAd } from '../components/collection-ad';
 import { WebShowcaseCard } from '../components/web-showcase-card';
 import { useScrollHeader } from '../components/use-scroll-header';
 import { radius, space, type } from '../theme';
-import { Crown, LogOut, Trash2 } from 'lucide-react-native';
+import { openLink } from '../utils/open-link';
+import { ArrowUpRight, Crown, LogOut, Share2, Trash2 } from 'lucide-react-native';
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.anything.mobile';
+const ABOUT_URL = 'https://anything.universallabs.space/about/';
 
 function SettingsSwitch({
   label,
@@ -441,6 +445,45 @@ export default function Settings() {
           </View>
         </Section>
         <WebShowcaseCard />
+        <Section title="Share & feedback">
+          <View
+            style={{
+              backgroundColor: colors.paper,
+              borderRadius: radius.group,
+              overflow: 'hidden',
+            }}
+          >
+            <SettingsRow
+              title="Share Anything"
+              supportingText="Send the Android & web link"
+              trailing={<Share2 size={16} color={colors.muted} strokeWidth={1.75} />}
+              onPress={() =>
+                void run(async () => {
+                  haptic.tap();
+                  await Share.share({
+                    message: `Save links, notes, images & code snippets in one place with Anything: ${ABOUT_URL}`,
+                    url: ABOUT_URL,
+                  });
+                })
+              }
+            />
+            {Platform.OS === 'android' && (
+              <SettingsRow
+                divided
+                title="Rate on Google Play"
+                supportingText="Help others find Anything"
+                trailing={<ArrowUpRight size={17} color={colors.muted} strokeWidth={1.75} />}
+                onPress={() =>
+                  void run(() => {
+                    haptic.tap();
+
+                    return openLink(PLAY_STORE_URL);
+                  })
+                }
+              />
+            )}
+          </View>
+        </Section>
         {state.showAds && <CollectionAd colors={colors} compact flush />}
         <View style={{ paddingHorizontal: 6, paddingTop: 4 }}>
           <Pressable

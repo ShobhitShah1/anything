@@ -52,9 +52,18 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
       </div>
       <div className="welcome-space-art" aria-hidden="true">
         <img
-          src={`${import.meta.env.BASE_URL}welcome-moon.webp`}
-          width="1672"
-          height="941"
+          className="welcome-art-light"
+          src={`${import.meta.env.BASE_URL}welcome-web-light.webp`}
+          width="1408"
+          height="792"
+          alt=""
+          decoding="async"
+        />
+        <img
+          className="welcome-art-dark"
+          src={`${import.meta.env.BASE_URL}welcome-web-dark.webp`}
+          width="1408"
+          height="792"
           alt=""
           decoding="async"
         />

@@ -481,7 +481,9 @@ textarea:focus-visible {
   font-size: 0.8125rem;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 150ms, background-color 150ms;
+  transition:
+    color 150ms,
+    background-color 150ms;
 }
 .mind-filter:hover,
 .mind-filter[aria-pressed='true'] {
@@ -509,7 +511,7 @@ textarea:focus-visible {
 .collection-sort-control {
   position: relative;
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
 }
 .collection-sort-control svg {
   position: absolute;
@@ -527,13 +529,20 @@ textarea:focus-visible {
   right: 8px;
 }
 .collection-sort {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   border-radius: inherit;
   background: transparent;
   color: inherit;
   font: inherit;
-  padding: 0 26px 0 30px;
+  line-height: 1.2;
+  padding: 9px 26px 9px 30px;
   cursor: pointer;
+}
+.collection-sort::-ms-expand,
+.collection-sort::picker-icon {
+  display: none;
 }
 .collection-sort option {
   background: var(--paper);
@@ -3279,12 +3288,19 @@ dialog.capture-screen:not([open]) {
     display: none;
   }
   .capture-dialog {
-    padding: 12px;
+    padding: 8px;
+  }
+  .capture-backdrop {
+    background: rgba(15, 18, 26, 0.58);
+    backdrop-filter: blur(4px);
+  }
+  .dark .capture-backdrop {
+    background: rgba(0, 0, 0, 0.78);
   }
   .capture-dialog > .capture-screen {
-    width: calc(100vw - 20px);
-    height: min(760px, calc(100dvh - 20px));
-    max-height: none;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
     padding: 0 16px;
     border-radius: 18px;
   }
@@ -3301,9 +3317,18 @@ dialog.capture-screen:not([open]) {
     display: none;
   }
   .capture-type-options {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     gap: 0 4px;
   }
+  .capture-type-options::-webkit-scrollbar {
+    display: none;
+  }
   .capture-type-options > button {
+    flex-shrink: 0;
+    white-space: nowrap;
     min-height: 38px;
     padding-inline: 8px;
     font-size: 0.8125rem;
@@ -3315,18 +3340,18 @@ dialog.capture-screen:not([open]) {
   .capture-dialog .capture-fields {
     flex: none;
     width: 100%;
-    padding: 18px 4px 16px;
+    padding: 16px 4px 14px;
   }
   .capture-dialog .capture-preview {
     flex: none;
     width: 100%;
   }
   .capture-dialog .capture-note-composer #capture-title {
-    font-size: 1.625rem;
+    font-size: 1.5rem;
   }
   .capture-dialog .capture-note-composer #capture-note-content {
-    height: clamp(9rem, 29dvh, 18rem);
-    min-height: 9rem;
+    height: clamp(7.5rem, 24dvh, 14rem);
+    min-height: 7.5rem;
   }
   .capture-organize {
     flex: none;
@@ -3430,31 +3455,31 @@ dialog.capture-screen:not([open]) {
   overflow: hidden;
   background: var(--canvas);
 }
-.welcome-space-art picture,
 .welcome-space-art img {
   display: block;
   width: 100%;
   height: 100%;
-}
-.welcome-space-art img {
   object-fit: cover;
-  object-position: right center;
-  filter: invert(1);
-  opacity: 0.7;
+  object-position: center bottom;
+}
+.welcome-space-art img.welcome-art-dark {
+  display: none;
+}
+.dark .welcome-space-art img.welcome-art-light {
+  display: none;
+}
+.dark .welcome-space-art img.welcome-art-dark {
+  display: block;
 }
 .welcome-space-art:after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--canvas) 65%, transparent),
-    transparent 15%
+  background: radial-gradient(
+    ellipse 62% 55% at 50% 44%,
+    color-mix(in srgb, var(--canvas) 76%, transparent) 0%,
+    transparent 100%
   );
-}
-.dark .welcome-space-art img {
-  filter: none;
-  opacity: 1;
 }
 @media (max-width: 850px) {
   .welcome-scene {
@@ -3484,7 +3509,7 @@ dialog.capture-screen:not([open]) {
 
 @media (max-width: 700px) {
   .welcome-space-art img {
-    object-position: left center;
+    object-position: center bottom;
   }
 }
 
@@ -3511,42 +3536,42 @@ dialog.capture-screen:not([open]) {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 540px) {
+  .mind-wordmark {
+    display: none;
+  }
   .mind-download-button svg {
     display: none;
   }
   .mind-topbar-actions {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
-    gap: 2px;
+    gap: 4px;
   }
   .mind-brand {
     gap: 4px;
   }
   .mind-brand .brand-glass {
-    width: 24px;
-    height: 24px;
-  }
-  .mind-wordmark {
-    font-size: 18px;
+    width: 26px;
+    height: 26px;
   }
   .mind-download-button {
-    padding-inline: 8px;
+    min-height: 34px;
+    padding-inline: 10px;
+    font-size: 0.8125rem;
+  }
+  .mind-icon-btn {
+    width: 32px;
+    height: 32px;
   }
   .mind-search input {
     font-size: 1rem;
   }
   .mind-topbar-actions .account-trigger {
-    padding-inline: 6px;
+    padding-inline: 5px;
   }
   .mind-topbar-actions .account-trigger > span:not(.account-avatar),
   .mind-topbar-actions .account-chevron {
-    display: none;
-  }
-}
-
-@media (max-width: 360px) {
-  .mind-wordmark {
     display: none;
   }
 }
@@ -3718,15 +3743,16 @@ dialog.capture-screen:not([open]) {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   color: var(--ink);
   font-size: 0.875rem;
   font-weight: 500;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 .apps-extension-download:hover {
-  text-decoration-color: currentColor;
+  background: var(--canvas);
 }
 .apps-copy {
   display: flex;
@@ -3793,16 +3819,21 @@ dialog.capture-screen:not([open]) {
   .apps-hero {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
-    padding: 50px 20px 24px;
+    padding: 46px 20px 28px;
   }
+  .apps-hero::after {
+    background: linear-gradient(180deg, #141417eb 0%, #141417d4 56%, #101012cf 100%);
+  }
+  .apps-intro h2 {
+    padding-right: 40px;
+    font-size: clamp(1.9rem, 7.6vw, 2.4rem);
+  }
+  .apps-qr,
   .apps-product-preview {
     display: none;
   }
   .apps-extension {
     padding-inline: 20px;
-  }
-  .apps-qr img {
-    width: 104px;
   }
 }
 @media (max-width: 450px) {
@@ -3810,7 +3841,7 @@ dialog.capture-screen:not([open]) {
     gap: 18px;
   }
   .apps-art-image {
-    object-position: 76% center;
+    object-position: right bottom;
   }
   .apps-install-options {
     gap: 14px 12px;

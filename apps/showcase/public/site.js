@@ -34,6 +34,8 @@ try {
     if (email) {
       node.href = `mailto:${email}`;
       node.hidden = false;
+      const item = node.closest('[data-contact-item]');
+      if (item) item.hidden = false;
     }
   for (const node of document.querySelectorAll('[data-owner]'))
     node.textContent = config.operator?.legalName || config.product.name;

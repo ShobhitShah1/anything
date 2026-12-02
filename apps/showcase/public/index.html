@@ -5,13 +5,87 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101011" />
     <meta
-      name="description"
-      content="Save links, notes, images and ideas. Anything gives everything worth keeping a home, on mobile and the web."
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
-    <title>Anything — A space for your finds</title>
+    <meta
+      name="description"
+      content="Bookmark manager, link saver, and notes app for Android and the web. Save links, posts, images, checklists, and code snippets in one searchable collection."
+    />
+    <title>Anything — Bookmark Manager, Notes &amp; Link Saver for Android &amp; Web</title>
+    <link rel="canonical" href="https://anything.universallabs.space/about/" />
+    <meta property="og:site_name" content="Anything" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Anything — Bookmark Manager, Notes &amp; Link Saver" />
+    <meta
+      property="og:description"
+      content="Save links, notes, images, posts, and code snippets in one searchable collection on Android and the web. No account needed to start."
+    />
+    <meta property="og:url" content="https://anything.universallabs.space/about/" />
+    <meta
+      property="og:image"
+      content="https://anything.universallabs.space/about/assets/web-collection-b98342b550da.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="Anything on the web showing a collection of saved design and art posts"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Anything — Bookmark Manager, Notes &amp; Link Saver" />
+    <meta
+      name="twitter:description"
+      content="Save links, notes, images, and code snippets in one searchable collection on Android and the web."
+    />
+    <meta
+      name="twitter:image"
+      content="https://anything.universallabs.space/about/assets/web-collection-b98342b550da.jpg"
+    />
     <link rel="icon" type="image/png" href="assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="site.css" />
-    <link rel="stylesheet" href="home.css?v=20261130-capture" />
+    <link rel="stylesheet" href="home.css?v=20261202-mobile" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Anything",
+            "url": "https://anything.universallabs.space/about/"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Anything: Notes & Bookmarks",
+            "operatingSystem": "Android, Web",
+            "applicationCategory": "ProductivityApplication",
+            "url": "https://anything.universallabs.space/about/",
+            "installUrl": "https://play.google.com/store/apps/details?id=app.anything.mobile",
+            "downloadUrl": "https://play.google.com/store/apps/details?id=app.anything.mobile",
+            "screenshot": "https://anything.universallabs.space/about/assets/web-collection-b98342b550da.jpg",
+            "featureList": [
+              "Save links, X posts, Reddit threads, Instagram posts, notes, checklists, Markdown, images, and code snippets",
+              "Organize with folders, subfolders, tags, pins, and instant search",
+              "Android Share Sheet capture and Chrome/Edge browser extension",
+              "Local-first storage, JSON backup export/import, and optional Google cloud sync"
+            ],
+            "sameAs": [
+              "https://play.google.com/store/apps/details?id=app.anything.mobile",
+              "https://github.com/ShobhitShah1/anything"
+            ],
+            "description": "A local-first bookmark manager, link saver, and notes app for Android and the web with folders, tags, fast search, and optional cloud sync.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@type": "Person",
+              "name": "Shobhit Shah",
+              "url": "https://universallabs.space/"
+            }
+          }
+        ]
+      }
+    </script>
     <script src="site.js" type="module"></script>
   </head>
   <body class="home">
@@ -21,7 +95,7 @@
         ><span class="site-symbol" aria-hidden="true"></span>anything.</a
       >
       <nav aria-label="Main">
-        <a href="#collection">Collection</a><a href="#anywhere">Android</a>
+        <a href="#collection">Collection</a><a href="#anywhere">Android</a><a href="blog/">Blog</a>
       </nav>
       <a class="header-action" data-link="webApp" hidden
         >Open app <span aria-hidden="true">↗</span></a
@@ -53,9 +127,17 @@
             <div class="hero-actions">
               <a class="button" data-link="webApp" hidden
                 >Start your collection <span aria-hidden="true">↗</span></a
-              ><a class="text-link" href="#collection"
-                >Explore Anything <span aria-hidden="true">↓</span></a
               >
+              <div class="hero-secondary-actions">
+                <a
+                  class="text-link"
+                  data-link="googlePlay"
+                  href="https://play.google.com/store/apps/details?id=app.anything.mobile"
+                  >Get Android app <span aria-hidden="true">↗</span></a
+                ><a class="text-link" href="#collection"
+                  >Explore Anything <span aria-hidden="true">↓</span></a
+                >
+              </div>
             </div>
           </div>
         </div>
@@ -216,14 +298,19 @@
               <span class="col-title">Product</span>
               <ul class="col-list" role="list">
                 <li><a data-link="webApp" href="#collection">Web application</a></li>
+                <li><a href="blog/">Journal &amp; Blog</a></li>
                 <li><a href="#collection">Features</a></li>
                 <li>
-                  <a data-link="googlePlay" href="https://play.google.com/store/apps/details?id=app.anything.mobile"
+                  <a
+                    data-link="googlePlay"
+                    href="https://play.google.com/store/apps/details?id=app.anything.mobile"
                     >Android app</a
                   >
                 </li>
                 <li>
-                  <a href="https://anything.universallabs.space/anything-extension.zip">Browser extension</a>
+                  <a href="https://anything.universallabs.space/anything-extension.zip"
+                    >Browser extension</a
+                  >
                 </li>
                 <li>
                   <a
@@ -249,7 +336,7 @@
               <span class="col-title">Support</span>
               <ul class="col-list" role="list">
                 <li><a href="#collection">Collection preview</a></li>
-                <li><a data-contact hidden>Contact operator</a></li>
+                <li data-contact-item hidden><a data-contact hidden>Contact operator</a></li>
                 <li>
                   <a
                     data-link="sourceCode"

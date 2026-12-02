@@ -23,11 +23,19 @@ function androidDownloadUrl(value: unknown): string | undefined {
   }
 }
 
-export const GetAppsModal: React.FC<GetAppsModalProps> = ({
-  isOpen,
-  onClose,
-  isDark,
-}) => {
+function playButtonUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    if (url.hostname === 'play.google.com' && !url.searchParams.has('referrer')) {
+      url.searchParams.set('referrer', 'utm_source=web_app&utm_medium=download_modal');
+    }
+    return url.href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export const GetAppsModal: React.FC<GetAppsModalProps> = ({ isOpen, onClose, isDark }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   useCardExpansion(panelRef, undefined, 'data-apps-trigger', false);
@@ -68,7 +76,8 @@ export const GetAppsModal: React.FC<GetAppsModalProps> = ({
       .then((res) => (res.ok ? res.json() : null))
       .then((config) => {
         if (!active || !config?.links) return;
-        const link = androidDownloadUrl(config.links.googlePlay) ||
+        const link =
+          androidDownloadUrl(config.links.googlePlay) ||
           androidDownloadUrl(config.links.androidApk);
         if (link) setAndroidUrl((current) => current ?? link);
       })
@@ -112,7 +121,7 @@ export const GetAppsModal: React.FC<GetAppsModalProps> = ({
           sound.click();
           onClose();
         }}
-        className={`fixed inset-0 ${isDark ? 'bg-black/72' : 'bg-[#0f121a]/48'}`}
+        className={`fixed inset-0 ${isDark ? 'bg-black/78' : 'bg-[#0f121a]/58'} backdrop-blur-[3px]`}
       />
 
       <div ref={panelRef} className="apps-panel">
@@ -129,14 +138,18 @@ export const GetAppsModal: React.FC<GetAppsModalProps> = ({
         </button>
 
         <div className="apps-hero">
-          <img className="apps-art-image" src={`${import.meta.env.BASE_URL}welcome-moon.webp`} alt="" />
+          <img
+            className="apps-art-image"
+            src={`${import.meta.env.BASE_URL}welcome-moon.webp`}
+            alt=""
+          />
           <div className="apps-intro">
             <h2 id="get-apps-heading">Anything for Android</h2>
             {androidUrl ? (
               <div className="apps-install-options">
                 <a
                   className="apps-android-button"
-                  href={androidUrl}
+                  href={playButtonUrl(androidUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -187,11 +200,19 @@ export const GetAppsModal: React.FC<GetAppsModalProps> = ({
             <div className="apps-copy">
               <input readOnly aria-label="Anything web address" value={address} />
               <button type="button" onClick={() => void handleCopyAddress()}>
-                {copyStatus === 'Copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                {copyStatus === 'Copied' ? (
+                  <Check aria-hidden="true" />
+                ) : (
+                  <Copy aria-hidden="true" />
+                )}
                 {copyStatus === 'Copied' ? 'Copied' : 'Copy'}
               </button>
             </div>
-            {copyStatus && <p role="status" className="apps-status">{copyStatus}</p>}
+            {copyStatus && (
+              <p role="status" className="apps-status">
+                {copyStatus}
+              </p>
+            )}
           </details>
         </section>
       </div>

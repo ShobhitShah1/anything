@@ -15,7 +15,7 @@ import { openLink } from '../utils/open-link';
 import { BrandMark } from './brand-mark';
 import { radius } from '../theme';
 
-const WEB_URL = 'https://shobhitshah1.github.io/anything/';
+const WEB_URL = 'https://anything.universallabs.space/';
 
 export const WebShowcaseCard = memo(function WebShowcaseCard() {
   const { colors, data } = useCollection();
