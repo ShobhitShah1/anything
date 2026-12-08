@@ -17,10 +17,7 @@ import { SavedItem, Folder } from '../types';
 import { getItemTitle } from '../utils/itemTitle';
 import { sound } from '../utils/sound';
 import { InstagramIcon, XIcon } from './Icons';
-import { FolderAppIcon } from './FolderAppIcon';
-import { CollectionAd } from './CollectionAd';
 import { useCollectionVirtualizer } from '../hooks/useCollectionVirtualizer';
-import { injectFeedAd } from '../utils/adEligibility';
 
 interface ListViewProps {
   items: SavedItem[];
@@ -30,8 +27,6 @@ interface ListViewProps {
   onOpenItem?: (item: SavedItem) => void;
   isDark?: boolean;
   activeId?: string | null;
-  showAds?: boolean;
-  onOpenApps?: () => void;
   selecting?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
@@ -151,15 +146,13 @@ const ListRow = React.memo(function ListRow({
           </span>
           {item.isPinned && (
             <span className="memory-list-pin text-[9px] px-1.5 rounded shrink-0">
-              <Pin aria-hidden="true" />
               Pinned
             </span>
           )}
           {folderName && (
             <span
-              className={`memory-list-folder inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${isDark ? 'bg-indigo-950/40 text-indigo-300 border border-indigo-900/60' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}`}
+              className={`memory-list-folder inline-flex items-center text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${isDark ? 'bg-indigo-950/40 text-indigo-300 border border-indigo-900/60' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}`}
             >
-              <FolderAppIcon folder={folderName} className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
               <span>{folderName}</span>
             </span>
           )}
@@ -230,18 +223,11 @@ export const ListView: React.FC<ListViewProps> = ({
   onOpenItem,
   isDark = false,
   activeId = null,
-  showAds = false,
-  onOpenApps,
   selecting = false,
   selectedIds,
   onToggleSelect,
 }) => {
-  const [adSeed] = useState(() => Math.random());
-  const feed = useMemo(
-    () => injectFeedAd(items, showAds && !selecting && items.length > 0, adSeed),
-    [items, showAds, selecting, adSeed],
-  );
-  const { ref, virtualizer, top, focusProps } = useCollectionVirtualizer(feed.entries, activeId);
+  const { ref, virtualizer, top, focusProps } = useCollectionVirtualizer(items, activeId);
   const folderNames = useMemo(
     () => new Map(folders.map((folder) => [folder.id, folder.name])),
     [folders],
@@ -255,37 +241,26 @@ export const ListView: React.FC<ListViewProps> = ({
         className={`memory-list-surface rounded-2xl border overflow-hidden transition-colors ${isDark ? 'bg-[#18181B] border-zinc-800 shadow-md' : 'bg-white border-zinc-200/90 shadow-xs'}`}
       >
         {virtualizer.getVirtualItems().map((cell) => {
-          const entry = feed.entries[cell.index];
+          const item = items[cell.index];
           return (
             <div
-              key={entry.id}
+              key={item.id}
               ref={virtualizer.measureElement}
               data-index={cell.index}
-              data-item-id={entry.id}
+              data-item-id={item.id}
               style={{ position: 'absolute', top: cell.start - top, left: 0, width: '100%' }}
             >
-              {entry.kind === 'ad' ? (
-                <div className="px-3">
-                  <CollectionAd
-                    isDark={isDark}
-                    list
-                    slotKey={entry.id}
-                    onOpenApps={onOpenApps}
-                  />
-                </div>
-              ) : (
-                <ListRow
-                  item={entry.item}
-                  folderName={folderNames.get(entry.item.folderId ?? '')}
-                  onTogglePin={onTogglePin}
-                  onDelete={onDelete}
-                  onOpenItem={onOpenItem}
-                  isDark={isDark}
-                  selecting={selecting}
-                  selected={selectedIds?.has(entry.item.id) ?? false}
-                  onToggleSelect={onToggleSelect}
-                />
-              )}
+              <ListRow
+                item={item}
+                folderName={folderNames.get(item.folderId ?? '')}
+                onTogglePin={onTogglePin}
+                onDelete={onDelete}
+                onOpenItem={onOpenItem}
+                isDark={isDark}
+                selecting={selecting}
+                selected={selectedIds?.has(item.id) ?? false}
+                onToggleSelect={onToggleSelect}
+              />
             </div>
           );
         })}

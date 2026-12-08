@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Anything Journal — Bookmarking, Notes &amp; Capture Guides</title>
+    <link>https://anything.universallabs.space/about/blog/</link>
+    <description>Practical essays and guides on calm bookmarking, Android share sheet capture, visual collections, social link saving, and local-first JSON backups.</description>
+    <language>en-us</language>
+    <atom:link href="https://anything.universallabs.space/about/blog/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Stop Messaging Yourself: Why WhatsApp &amp; Telegram Make Terrible Archives</title>
+      <link>https://anything.universallabs.space/about/blog/stop-messaging-yourself-whatsapp-telegram-notes.html</link>
+      <guid>https://anything.universallabs.space/about/blog/stop-messaging-yourself-whatsapp-telegram-notes.html</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Why messaging yourself optimizes for two-second capture and fails months later during retrieval, and how to separate transit chat from a real collection.</description>
+    </item>
+    <item>
+      <title>The Psychology of 100 Open Tabs (And Why Bookmarks Never Helped)</title>
+      <link>https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html</link>
+      <guid>https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Research from Carnegie Mellon HCII explains tab hoarding as externalized working memory, and why visual collections let you close tabs without losing context.</description>
+    </item>
+    <item>
+      <title>Your Personal Corner of the Web Is Disappearing</title>
+      <link>https://anything.universallabs.space/about/blog/personal-internet-library-against-link-rot.html</link>
+      <guid>https://anything.universallabs.space/about/blog/personal-internet-library-against-link-rot.html</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Pew Research found 38% of 2013 webpages gone. Why saving notes, images, code snippets, and portable JSON backups outlives fragile links and dead feeds.</description>
+    </item>
+    <item>
+      <title>The Read-It-Later Graveyard: Beating the Collector’s Fallacy</title>
+      <link>https://anything.universallabs.space/about/blog/calm-archive-vs-read-it-later-guilt.html</link>
+      <guid>https://anything.universallabs.space/about/blog/calm-archive-vs-read-it-later-guilt.html</guid>
+      <pubDate>Tue, 08 Dec 2026 09:00:00 +0000</pubDate>
+      <description>How Christian Tietze's Collector's Fallacy and Pocket's shutdown explain why unread queues breed guilt, and how a project-first collection works instead.</description>
+    </item>
+    <item>
+      <title>Visual Bookmarking Without Algorithmic Feeds on Android &amp; Desktop</title>
+      <link>https://anything.universallabs.space/about/blog/best-visual-bookmark-manager-android-web.html</link>
+      <guid>https://anything.universallabs.space/about/blog/best-visual-bookmark-manager-android-web.html</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0000</pubDate>
+      <description>How Anything pairs a clean masonry gallery and multi-image carousels with compact list view, nested folders, and zero discovery-feed noise.</description>
+    </item>
+    <item>
+      <title>How to Save X Posts, Reddit Threads &amp; Instagram Finds in One Place</title>
+      <link>https://anything.universallabs.space/about/blog/save-x-reddit-instagram-posts-one-place.html</link>
+      <guid>https://anything.universallabs.space/about/blog/save-x-reddit-instagram-posts-one-place.html</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Save tweets, Reddit discussions, and Instagram posts across mobile and desktop into one searchable, deduplicated archive.</description>
+    </item>
+    <item>
+      <title>Markdown Notes, Multi-File Code Snippets &amp; Browser-Only Credentials</title>
+      <link>https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html</link>
+      <guid>https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Organize multi-file code snippets, Markdown tables, interactive checklists, and local browser-only credentials alongside reference links.</description>
+    </item>
+    <item>
+      <title>Clear 50 Open Browser Tabs &amp; Move Pocket Links Into Anything in 10 Minutes</title>
+      <link>https://anything.universallabs.space/about/blog/migrate-bookmarks-from-pocket-chrome-android.html</link>
+      <guid>https://anything.universallabs.space/about/blog/migrate-bookmarks-from-pocket-chrome-android.html</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0000</pubDate>
+      <description>A fast playbook for clearing browser tab overload, moving Pocket saves, and locking in a portable JSON collection.</description>
+    </item>
+    <item>
+      <title>Looking for a Pocket Alternative? Why a Calm Bookmark Manager Wins</title>
+      <link>https://anything.universallabs.space/about/blog/pocket-alternative-calm-bookmark-manager.html</link>
+      <guid>https://anything.universallabs.space/about/blog/pocket-alternative-calm-bookmark-manager.html</guid>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Compare Anything with browser bookmarks and algorithmic read-it-later feeds across Android and the web.</description>
+    </item>
+    <item>
+      <title>One Collection for Links, Notes, Images, and Code Snippets</title>
+      <link>https://anything.universallabs.space/about/blog/save-links-notes-code-one-collection.html</link>
+      <guid>https://anything.universallabs.space/about/blog/save-links-notes-code-one-collection.html</guid>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Keep websites, Markdown checklists, images, social posts, and code together in one fast searchable app.</description>
+    </item>
+    <item>
+      <title>From Android Share Sheet to Desktop: Capturing Finds in Seconds</title>
+      <link>https://anything.universallabs.space/about/blog/android-share-sheet-and-browser-extension.html</link>
+      <guid>https://anything.universallabs.space/about/blog/android-share-sheet-and-browser-extension.html</guid>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Use Android share sheet, Chrome/Edge extension ZIP, batch URL paste, and installable PWA mode to save without friction.</description>
+    </item>
+    <item>
+      <title>Start Without an Account, Own Your Collection With JSON Backups</title>
+      <link>https://anything.universallabs.space/about/blog/local-first-notes-and-json-backups.html</link>
+      <guid>https://anything.universallabs.space/about/blog/local-first-notes-and-json-backups.html</guid>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Why Anything starts local-first before optional Google sign-in, with clear privacy boundaries and JSON export/import.</description>
+    </item>
+  </channel>
+</rss>

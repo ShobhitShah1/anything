@@ -15,7 +15,7 @@ import { Action, Section, GoogleMark } from '../components/ui';
 import { BrandMark } from '../components/brand-mark';
 import { PlusCard } from '../components/plus-card';
 import { CollectionAd } from '../components/collection-ad';
-import { WebShowcaseCard } from '../components/web-showcase-card';
+// import { WebShowcaseCard } from '../components/web-showcase-card';
 import { useScrollHeader } from '../components/use-scroll-header';
 import { radius, space, type } from '../theme';
 import { openLink } from '../utils/open-link';
@@ -23,6 +23,8 @@ import { ArrowUpRight, Crown, LogOut, Share2, Trash2 } from 'lucide-react-native
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.anything.mobile';
 const ABOUT_URL = 'https://anything.universallabs.space/about/';
+const SHARE_MESSAGE = 'Save links and notes with Anything and find them again.';
+const ANDROID_SHARE_URL = `${PLAY_STORE_URL}&referrer=utm_source%3Dapp_share%26utm_medium%3Dreferral`;
 
 function SettingsSwitch({
   label,
@@ -148,6 +150,11 @@ export default function Settings() {
   const state = useCollection();
   const { data, user, colors } = state;
   const [deleting, setDeleting] = useState(false);
+  const rowGroupStyle = {
+    backgroundColor: colors.paper,
+    borderRadius: radius.group,
+    overflow: 'hidden',
+  } as const;
   const run = async (action: () => Promise<void>) => {
     try {
       await action();
@@ -403,13 +410,7 @@ export default function Settings() {
           />
         </View>
         <Section title="Your collection">
-          <View
-            style={{
-              backgroundColor: colors.paper,
-              borderRadius: radius.group,
-              overflow: 'hidden',
-            }}
-          >
+          <View style={rowGroupStyle}>
             <SettingsRow
               title="Cloud sync"
               supportingText={status}
@@ -444,26 +445,21 @@ export default function Settings() {
             />
           </View>
         </Section>
-        <WebShowcaseCard />
+        {/* <WebShowcaseCard /> */}
         <Section title="Share & feedback">
-          <View
-            style={{
-              backgroundColor: colors.paper,
-              borderRadius: radius.group,
-              overflow: 'hidden',
-            }}
-          >
+          <View style={rowGroupStyle}>
             <SettingsRow
               title="Share Anything"
-              supportingText="Send the Android & web link"
+              supportingText="Send a link to Anything"
               trailing={<Share2 size={16} color={colors.muted} strokeWidth={1.75} />}
               onPress={() =>
                 void run(async () => {
                   haptic.tap();
-                  await Share.share({
-                    message: `Save links, notes, images & code snippets in one place with Anything: ${ABOUT_URL}`,
-                    url: ABOUT_URL,
-                  });
+                  await Share.share(
+                    Platform.OS === 'android'
+                      ? { message: `${SHARE_MESSAGE} ${ANDROID_SHARE_URL}` }
+                      : { message: SHARE_MESSAGE, url: ABOUT_URL },
+                  );
                 })
               }
             />
@@ -482,6 +478,23 @@ export default function Settings() {
                 }
               />
             )}
+          </View>
+        </Section>
+        <Section title="Privacy & data">
+          <View style={rowGroupStyle}>
+            <SettingsRow
+              title="Privacy policy"
+              supportingText="What Anything stores and shares"
+              trailing={<ArrowUpRight size={17} color={colors.muted} strokeWidth={1.75} />}
+              onPress={() => void run(() => openLink(`${ABOUT_URL}privacy.html`))}
+            />
+            <SettingsRow
+              divided
+              title="Account & data deletion"
+              supportingText="What gets deleted and how"
+              trailing={<ArrowUpRight size={17} color={colors.muted} strokeWidth={1.75} />}
+              onPress={() => void run(() => openLink(`${ABOUT_URL}delete-account.html`))}
+            />
           </View>
         </Section>
         {state.showAds && <CollectionAd colors={colors} compact flush />}

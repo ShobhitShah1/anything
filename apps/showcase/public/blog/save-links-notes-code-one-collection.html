@@ -10,12 +10,18 @@
     />
     <meta
       name="description"
-      content="Keep saved websites, Markdown notes, checklists, images, X posts, Reddit threads, and code snippets together in one searchable Anything collection."
+      content="Stop splitting finds between browser tabs, messaging threads, and scratchpads. See how Anything keeps links, Markdown notes, images, checklists, and code in one searchable app."
     />
     <title>One Collection for Links, Notes, Images &amp; Code — Anything Journal</title>
     <link
       rel="canonical"
       href="https://anything.universallabs.space/about/blog/save-links-notes-code-one-collection.html"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
     />
     <meta property="og:site_name" content="Anything" />
     <meta property="og:type" content="article" />
@@ -25,7 +31,7 @@
     />
     <meta
       property="og:description"
-      content="Stop scattering saves across browser tabs and chat-to-self threads. Smart detection organizes links, Markdown, checklists, and code automatically."
+      content="Stop scattering saves across browser tabs and chat-to-self threads. Smart detection organizes links, Markdown, checklists, images, and code automatically."
     />
     <meta
       property="og:url"
@@ -42,7 +48,7 @@
     />
     <meta
       name="twitter:description"
-      content="Stop scattering saves across browser tabs and chat-to-self threads. Smart detection organizes links, Markdown, checklists, and code automatically."
+      content="Keep saved websites, Markdown checklists, multi-image references, social posts, and code snippets together in one fast app."
     />
     <meta
       name="twitter:image"
@@ -50,7 +56,7 @@
     />
     <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="../site.css" />
-    <link rel="stylesheet" href="blog.css?v=20261202-1" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -83,7 +89,8 @@
             "description": "Keep saved websites, Markdown notes, checklists, images, X posts, Reddit threads, and code snippets together in one searchable Anything collection.",
             "mainEntityOfPage": "https://anything.universallabs.space/about/blog/save-links-notes-code-one-collection.html",
             "datePublished": "2026-12-02",
-            "dateModified": "2026-12-02",
+            "dateModified": "2026-12-06",
+            "wordCount": 780,
             "image": "https://anything.universallabs.space/about/blog/assets/blog-one-collection.webp",
             "author": {
               "@type": "Person",
@@ -112,24 +119,33 @@
         <a href="./" aria-current="page">Blog</a>
       </nav>
       <a class="header-action" href="https://anything.universallabs.space/"
-        >Open app <span aria-hidden="true">↗</span></a
+        >Open app</a
       >
     </header>
 
     <main id="main" class="article-wrap">
-      <a class="article-back" href="./"><span aria-hidden="true">←</span> All essays</a>
+      <div class="article-topbar">
+        <a class="article-back" href="./">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All essays</span>
+        </a>
+        <div class="article-topbar-right">
+          <span class="article-crumb">Journal / Workflow</span>
+          <button type="button" class="article-copy-btn" data-copy-url>Copy link</button>
+        </div>
+      </div>
 
       <header class="article-header">
         <p class="blog-meta">
           <span>Workflow</span>
-          <span>3 min read</span>
-          <time datetime="2026-12-02">Dec 2, 2026</time>
+          <span>5 min read</span>
+          <time datetime="2026-12-06">Updated Dec 6, 2026</time>
         </p>
         <h1>One collection for links, notes, images, and <em>code snippets</em></h1>
         <p class="article-standfirst">
-          Most people keep bookmarks in one place, screenshots in their camera roll, code snippets
-          in a scratchpad, and notes in a messaging thread with themselves. Anything brings them
-          into one searchable library.
+          Most people keep bookmarks in Chrome, design inspiration in camera rolls, snippets in
+          scratch files, and quick reminders inside chat threads with themselves. Anything unites all
+          of them into one quiet, fast library.
         </p>
       </header>
 
@@ -140,72 +156,160 @@
           height="768"
           alt="Monochrome pixel-art orbital telescope above a curved horizon"
         />
-        <figcaption>Everything you want to find again, formatted the way it belongs.</figcaption>
+        <figcaption>Everything worth finding again, formatted the way it belongs.</figcaption>
       </figure>
 
       <div class="article-body">
+        <aside class="article-brief" aria-label="Key takeaways">
+          <p class="article-brief-label">At a glance</p>
+          <ul>
+            <li>
+              <strong>Automatic format detection:</strong> Paste a URL, Markdown document, or code
+              block without picking templates upfront.
+            </li>
+            <li>
+              <strong>Rich native cards:</strong> Checklists toggle straight on cards, multi-image
+              galleries swipe cleanly, and multi-file code saves organize per file tab.
+            </li>
+            <li>
+              <strong>Cross-cutting search &amp; filters:</strong> Filter by type, nested folder,
+              tag, or pinned status in one click.
+            </li>
+          </ul>
+        </aside>
+
         <p>
-          The hardest part about saving things is remembering <em>where</em> you put them three
-          weeks later. When links live in Chrome bookmarks, inspiration lives in saved Instagram
-          posts, and terminal commands live in random text files, searching means checking four
-          apps.
+          The hardest part about saving something is rarely saving it—it is remembering
+          <em>which app</em> holds it three weeks later. When links sit in browser bookmarks, UI
+          references sit in saved Instagram collections, and terminal commands sit in anonymous
+          desktop text files, searching for one project means searching four disconnected tools.
         </p>
 
-        <h2>Smart detection without manual setup</h2>
+        <h2>Why single-purpose savers break real workflows</h2>
         <p>
-          When you paste into Anything, you do not have to pick a template first. Paste a URL and it
-          becomes a rich link card—or a formatted X, Reddit, or Instagram card when it recognizes a
-          social post. Paste Markdown and it renders clean headings, tables, and task lists. Paste
-          code and you get readable syntax highlighting.
+          Suppose you are planning a weekend trip or building a new app feature. In ten minutes you
+          save three reference websites, jot down a four-item checklist, save two screenshots, and
+          stash a shell command. Splitting those four artifacts across a bookmark tool, a notes
+          app, and a photo album destroys the shared context around why you kept them.
         </p>
 
-        <h2>Organize lightly with folders, tags, and pins</h2>
+        <h2>Smart formatting built directly into capture</h2>
+        <p>
+          In Anything, every format lives comfortably inside the same collection and opens in a
+          purpose-built card and detail viewer:
+        </p>
         <ul>
           <li>
-            <strong>Folders and subfolders:</strong> Group project references, reading lists, or
-            build ideas cleanly.
+            <strong>Links &amp; Social Posts:</strong> Paste any URL and Anything builds a crisp
+            link card with title, description, favicon, and preview image. Recognized X posts,
+            Reddit threads, and Instagram links render with clean attribution instead of raw query
+            strings.
           </li>
           <li>
-            <strong>Tags across folders:</strong> Tag items so related finds appear together even
-            when they live in different folders.
+            <strong>Notes &amp; Live Checklists:</strong> Draft plain thoughts, toggle interactive
+            checklist items right inside the grid card, or switch typography between serif-friendly
+            body and monospace.
           </li>
           <li>
-            <strong>Pins &amp; keyboard shortcuts:</strong> Pin active items near the top, press
-            <code>/</code> on the web to jump straight to search, and press <code>N</code> to open
-            capture.
+            <strong>Markdown Documents:</strong> Write headings, tables, links, and task lists with
+            instant rendered preview while authoring and distraction-free reading inside Whole View.
+          </li>
+          <li>
+            <strong>Images &amp; Multi-Image Galleries:</strong> Attach multiple images per save on
+            web and mobile, inspect them in a lightbox viewer, or download original saved images in
+            one click.
+          </li>
+          <li>
+            <strong>Multi-File Code Snippets:</strong> Store single snippets or multiple named files
+            together with language highlighting auto-detected from file paths.
           </li>
         </ul>
 
-        <h2>Optional AI right inside Quick Add</h2>
+                <figure class="article-meme">
+          <div class="meme-gif-wrap">
+            <img
+              src="https://media.tenor.com/G0sYoHgm3dkAAAAC/mind-blown-woah.gif"
+              alt="Mind blown reaction meme"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption>Realizing links, screenshots, Markdown checklists, and code snippets can live in one folder instead of four apps.</figcaption>
+        </figure>
+
+        <h2>Organize lightly with nested folders, tags, and pins</h2>
         <p>
-          Need to summarize a long thought, brainstorm outlines, or draft a Markdown note? Anything
-          includes optional AI tools directly inside Quick Add (with three free responses per
-          account and monthly allowance on Anything Pro), while keeping ordinary saving, search, and
-          voice dictation completely free.
+          You never have to file everything into strict trees right away. Drop items directly into
+          your stream, browse dedicated <strong>Folders</strong> (with nested subfolders and clean
+          breadcrumbs), add shared tags like <code>design</code> or <code>reading</code> across
+          folders, and pin urgent saves near the top.
         </p>
+        <p>
+          On desktop web, keyboard shortcuts make navigation effortless: press <code>/</code> to
+          jump straight into search, <code>N</code> to open quick capture, and
+          <code>Ctrl/Cmd + Enter</code> to save without reaching for the mouse.
+        </p>
+
+        <section class="article-faq" aria-label="Frequently asked questions">
+          <h2>Frequently asked questions</h2>
+          <details open>
+            <summary>Can I store multiple code files or images inside a single saved card?</summary>
+            <p>
+              Yes. Image saves support multi-image gallery carousels, and Code saves let you keep
+              multiple named files (like <code>routes.ts</code> and <code>schema.sql</code>) inside
+              one item with file tabs.
+            </p>
+          </details>
+          <details>
+            <summary>Can I filter specifically for Notes, Links, Code, or Images later?</summary>
+            <p>
+              Yes. Use the filter bar at the top of your collection to isolate Everything, Pinned,
+              Markdown, Notes, Links, X Posts, Reddit, Instagram, Code, Secrets, Credentials, or
+              Images—combined with any folder or search query.
+            </p>
+          </details>
+        </section>
 
         <section class="article-cta">
           <div>
-            <h2>Keep it all in one place</h2>
-            <p>Start saving notes, links, and snippets on Android or the web.</p>
+            <h2>Keep every kind of find together</h2>
+            <p>Start in your browser right now or grab Anything for Android.</p>
           </div>
           <div class="article-cta-actions">
             <a class="blog-button" href="https://anything.universallabs.space/"
-              >Open web app <span aria-hidden="true">↗</span></a
+              >Open web app</a
             >
             <a
               class="blog-read-link"
               href="https://play.google.com/store/apps/details?id=app.anything.mobile"
-              >Get on Google Play <span aria-hidden="true">↗</span></a
+              >Get on Google Play</a
             >
           </div>
         </section>
 
+        <section class="article-related" aria-label="Related guides">
+          <p class="article-related-label">Deep dives</p>
+          <div class="article-related-grid">
+            <a class="article-related-link" href="developer-code-snippet-and-markdown-vault.html">
+              <small>Developers &amp; Notes</small>
+              <span>Building a fast Markdown &amp; multi-file code snippet vault</span>
+            </a>
+            <a class="article-related-link" href="save-x-reddit-instagram-posts-one-place.html">
+              <small>Social Capture</small>
+              <span>How to save X posts, Reddit threads &amp; Instagram finds together</span>
+            </a>
+          </div>
+        </section>
+
         <nav class="article-next" aria-label="More essays">
-          <a href="pocket-alternative-calm-bookmark-manager.html">← Previous essay</a>
-          <a href="android-share-sheet-and-browser-extension.html"
-            >Next: Android share sheet &amp; extension →</a
-          >
+          <a class="article-next-link article-next-prev" href="migrate-bookmarks-from-pocket-chrome-android.html">
+            <small>Previous essay</small>
+            <span>Clear 50 tabs & move Pocket links</span>
+          </a>
+          <a class="article-next-link article-next-fwd" href="android-share-sheet-and-browser-extension.html">
+            <small>Next essay</small>
+            <span>Android share sheet & extension</span>
+          </a>
         </nav>
       </div>
     </main>
@@ -219,5 +323,6 @@
         <a href="../terms.html">Terms</a>
       </nav>
     </footer>
+    <script src="blog.js?v=20261208-4" defer></script>
   </body>
 </html>

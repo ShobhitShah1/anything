@@ -11,9 +11,10 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCollection } from '../state/collection';
 import { HeaderBackTitle } from './ui';
 
-export function useScrollHeader(title?: string) {
+export function useScrollHeader(title?: string, { customBlur = true } = {}) {
   const { colors, dark } = useCollection();
   const topInset = useHeaderHeight();
+  const showCustomBlur = Platform.OS !== 'ios' && customBlur;
   const targetRef = useRef<ComponentRef<typeof View>>(null);
   const [scrolled, setScrolled] = useState(false);
   const lastScrolled = useRef(false);
@@ -54,11 +55,14 @@ export function useScrollHeader(title?: string) {
           }
         : {}),
       headerTransparent: true,
-      headerStyle: { backgroundColor: scrolled ? 'transparent' : colors.canvas },
+      headerStyle: {
+        backgroundColor:
+          scrolled && (Platform.OS === 'ios' || showCustomBlur) ? 'transparent' : colors.canvas,
+      },
       headerBlurEffect: Platform.OS === 'ios' && scrolled ? ('systemMaterial' as const) : undefined,
-      headerBackground: Platform.OS === 'ios' ? undefined : background,
+      headerBackground: showCustomBlur ? background : undefined,
     }),
-    [background, colors.canvas, scrolled, title],
+    [background, colors.canvas, scrolled, showCustomBlur, title],
   );
 
   return { targetRef, topInset, onScroll, scrolled, options };

@@ -1,4 +1,5 @@
 import { isCloudEntry, type CloudCollection, type CloudEntry } from '../shared/utils/cloudSync.ts';
+import type { SavedItem } from '../shared/types';
 const credentialMetadataKeys = new Set([
   'id',
   'type',
@@ -14,6 +15,7 @@ export interface CollectionData extends CloudCollection {
   theme: 'system' | 'light' | 'dark';
   syncUid: string;
   autoClipboard: boolean;
+  reviewPrompt?: 'pending' | 'requested';
   journals: Record<string, { pending: CloudEntry[]; baseline?: CloudCollection }>;
 }
 export const emptyCollection: CollectionData = {
@@ -76,7 +78,26 @@ export function validateCollection(value: unknown): CollectionData {
     theme: ['system', 'light', 'dark'].includes(data.theme) ? data.theme : 'dark',
     syncUid: typeof data.syncUid === 'string' ? data.syncUid : '',
     autoClipboard: data.autoClipboard === true,
+    reviewPrompt:
+      data.reviewPrompt === 'pending' || data.reviewPrompt === 'requested'
+        ? data.reviewPrompt
+        : undefined,
     journals: data.journals || {},
+  };
+}
+
+export function prependSaves(
+  value: CollectionData,
+  items: SavedItem[],
+  askForReview = true,
+): CollectionData {
+  if (!items.length) return value;
+
+  return {
+    ...value,
+    items: [...items, ...value.items],
+    reviewPrompt:
+      askForReview && !value.items.length && !value.reviewPrompt ? 'pending' : value.reviewPrompt,
   };
 }
 // Keep local edits made while a received server snapshot was waiting for the disk queue.

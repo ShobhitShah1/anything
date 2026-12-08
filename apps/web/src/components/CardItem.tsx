@@ -8,24 +8,17 @@ import {
   Heart,
   Repeat2,
   MessageSquare,
-  ArrowUpRight,
   CheckSquare,
   Square,
-  Code2,
   Maximize2,
-  BookOpen,
-  KeyRound,
   LockKeyhole,
-  FileText,
   Link2,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { SavedItem } from '../types';
 import { sound } from '../utils/sound';
 import { imageSet } from '../utils/itemHelpers';
 import { SecretReveal } from './SecretReveal';
 import { MarkdownRenderer } from './MarkdownRenderer';
-import { FolderAppIcon } from './FolderAppIcon';
 import confetti from 'canvas-confetti';
 
 interface CardItemProps {
@@ -135,20 +128,6 @@ export const CardItem = React.memo(function CardItem({
     secret: 'Secret',
     credential: 'Credential',
   };
-  const Icon =
-    item.type === 'note'
-      ? FileText
-      : item.type === 'markdown'
-        ? BookOpen
-        : item.type === 'code'
-          ? Code2
-          : item.type === 'secret'
-            ? KeyRound
-            : item.type === 'credential'
-              ? LockKeyhole
-              : media
-                ? ImageIcon
-                : Link2;
 
   const primaryCodeFile =
     item.type === 'code'
@@ -242,12 +221,7 @@ export const CardItem = React.memo(function CardItem({
         </div>
       )}
 
-      {item.isPinned && (
-        <div className="memory-pin-label">
-          <Pin aria-hidden="true" />
-          Pinned
-        </div>
-      )}
+      {item.isPinned && <div className="memory-pin-label">Pinned</div>}
       {item.type === 'x_post' && (
         <div className="memory-post-header">
           <div className="memory-author">
@@ -271,7 +245,6 @@ export const CardItem = React.memo(function CardItem({
             onClick={(event) => event.stopPropagation()}
           >
             𝕏
-            <ArrowUpRight className="memory-platform-arrow" />
           </a>
         </div>
       )}
@@ -348,7 +321,6 @@ export const CardItem = React.memo(function CardItem({
       <div className="memory-body">
         {item.type !== 'x_post' && (
           <div className="memory-kicker">
-            <Icon />
             <span>
               {item.type === 'code'
                 ? item.files && item.files.length > 1
@@ -488,25 +460,18 @@ export const CardItem = React.memo(function CardItem({
               >
                 {item.favicon ? <img src={item.favicon} alt="" /> : <Link2 />}
                 <span>{item.domain || item.url}</span>
-                <ArrowUpRight />
               </a>
             ) : (
               <span>
-                {folderName ? (
-                  <>
-                    <FolderAppIcon folder={folderName} className="w-3 h-3 inline-block shrink-0" />
-                    {folderName}
-                  </>
-                ) : item.tags?.[0] ? (
-                  `#${item.tags[0]}`
-                ) : (
-                  formattedDate
-                )}
+                {folderName
+                  ? folderName
+                  : item.tags?.[0]
+                    ? `#${item.tags[0]}`
+                    : formattedDate}
               </span>
             )}
             {item.type === 'link' && folderName ? (
               <span className="memory-folder" title={folderName}>
-                <FolderAppIcon folder={folderName} className="w-3 h-3 inline-block shrink-0" />
                 {folderName}
               </span>
             ) : (

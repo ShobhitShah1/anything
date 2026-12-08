@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   emptyCollection,
   mergeQueuedCollection,
+  prependSaves,
   removeCollectionItems,
   validateCollection,
 } from './collection-data.ts';
@@ -23,6 +24,19 @@ test('dark is the default while explicitly saved appearance preferences are pres
   assert.equal(validateCollection(collection()).theme, 'dark');
   for (const theme of ['light', 'dark', 'system'])
     assert.equal(validateCollection({ ...collection(), theme }).theme, theme);
+});
+test('only a first explicit save queues a review and the request survives clearing saves', () => {
+  const fresh = validateCollection(collection());
+  assert.equal(prependSaves(fresh, []), fresh);
+  assert.equal(prependSaves(fresh, [note('auto')], false).reviewPrompt, undefined);
+  assert.equal(prependSaves(fresh, [note('first'), note('second')]).reviewPrompt, 'pending');
+  assert.equal(
+    prependSaves(validateCollection(collection(note('existing'))), [note('new')]).reviewPrompt,
+    undefined,
+  );
+
+  const requested = validateCollection({ ...fresh, reviewPrompt: 'requested' });
+  assert.equal(prependSaves(requested, [note('after-clear')]).reviewPrompt, 'requested');
 });
 test('hydrates valid saves and refuses invalid records and journals', () => {
   assert.equal(validateCollection({ ...emptyCollection, items: [note('a')] }).items.length, 1);

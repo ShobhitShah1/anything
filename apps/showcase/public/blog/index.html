@@ -10,16 +10,22 @@
     />
     <meta
       name="description"
-      content="Essays, guides, and notes on bookmarking, local-first collections, Android quick capture, and organizing links, notes, and code with Anything."
+      content="Essays and practical guides on tab hoarding, self-chat traps, link rot, Pocket alternatives, visual bookmarking, Android share capture, code vaults, and JSON backups with Anything."
     />
-    <title>Journal &amp; Guides — Anything</title>
+    <title>Journal &amp; Guides — Bookmarking, Android Capture &amp; Notes — Anything</title>
     <link rel="canonical" href="https://anything.universallabs.space/about/blog/" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
+    />
     <meta property="og:site_name" content="Anything" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Journal &amp; Guides — Anything" />
     <meta
       property="og:description"
-      content="Practical guides on saving links, notes, images, and code snippets without clutter."
+      content="In-depth guides on calm bookmarking, Android & browser capture, saving social posts, Markdown & code snippets, and portable local-first collections."
     />
     <meta property="og:url" content="https://anything.universallabs.space/about/blog/" />
     <meta
@@ -30,7 +36,7 @@
     <meta name="twitter:title" content="Journal &amp; Guides — Anything" />
     <meta
       name="twitter:description"
-      content="Practical guides on saving links, notes, images, and code snippets without clutter."
+      content="Practical guides on Pocket alternatives, Android link capture, visual bookmarking, and local-first notes with Anything."
     />
     <meta
       name="twitter:image"
@@ -38,19 +44,89 @@
     />
     <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="../site.css" />
-    <link rel="stylesheet" href="blog.css?v=20261202-1" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Blog",
-        "name": "Anything Journal",
-        "url": "https://anything.universallabs.space/about/blog/",
-        "description": "Guides on bookmarking, local-first collections, Android capture, and organizing links, notes, and code.",
-        "publisher": {
-          "@type": "Organization",
-          "name": "Anything",
-          "url": "https://anything.universallabs.space/about/"
-        }
+        "@graph": [
+          {
+            "@type": "Blog",
+            "name": "Anything Journal",
+            "url": "https://anything.universallabs.space/about/blog/",
+            "description": "Essays and practical guides on browser tab hoarding, chat-to-self traps, link rot, calm bookmarking, Android share sheet capture, visual collections, social link saving, code snippets, and local-first JSON backups.",
+            "publisher": {
+              "@type": "Organization",
+              "name": "Anything",
+              "url": "https://anything.universallabs.space/about/"
+            }
+          },
+          {
+            "@type": "ItemList",
+            "name": "Anything Guides",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "url": "https://anything.universallabs.space/about/blog/stop-messaging-yourself-whatsapp-telegram-notes.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "url": "https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "url": "https://anything.universallabs.space/about/blog/personal-internet-library-against-link-rot.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 4,
+                "url": "https://anything.universallabs.space/about/blog/calm-archive-vs-read-it-later-guilt.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 5,
+                "url": "https://anything.universallabs.space/about/blog/pocket-alternative-calm-bookmark-manager.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 6,
+                "url": "https://anything.universallabs.space/about/blog/best-visual-bookmark-manager-android-web.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 7,
+                "url": "https://anything.universallabs.space/about/blog/save-x-reddit-instagram-posts-one-place.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 8,
+                "url": "https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 9,
+                "url": "https://anything.universallabs.space/about/blog/migrate-bookmarks-from-pocket-chrome-android.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 10,
+                "url": "https://anything.universallabs.space/about/blog/save-links-notes-code-one-collection.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 11,
+                "url": "https://anything.universallabs.space/about/blog/android-share-sheet-and-browser-extension.html"
+              },
+              {
+                "@type": "ListItem",
+                "position": 12,
+                "url": "https://anything.universallabs.space/about/blog/local-first-notes-and-json-backups.html"
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>
@@ -66,19 +142,17 @@
         <a href="./" aria-current="page">Blog</a>
       </nav>
       <a class="header-action" href="https://anything.universallabs.space/"
-        >Open app <span aria-hidden="true">↗</span></a
+        >Open app</a
       >
     </header>
 
     <main id="main" class="wrap">
       <section class="blog-intro">
-        <p class="blog-eyebrow">
-          <span class="blog-signal" aria-hidden="true"></span> Anything Journal · Guides &amp; Notes
-        </p>
-        <h1>A quiet way to<br /><em>keep what matters.</em></h1>
+        <p class="blog-eyebrow">Anything Journal · Guides &amp; Playbooks</p>
+        <h1>A quiet way to <em>keep what matters.</em></h1>
         <p class="blog-subtitle">
-          Notes on calm bookmarking, local-first collections, and finding links, posts, images, and
-          code snippets again when you actually need them.
+          Playbooks on calm bookmarking, clearing open browser tabs, saving from Android’s share
+          sheet, organizing visual inspiration and code, and owning every save locally.
         </p>
       </section>
 
@@ -94,8 +168,8 @@
         <div>
           <p class="blog-meta">
             <span>Bookmarking</span>
-            <span>4 min read</span>
-            <time datetime="2026-12-02">Dec 2, 2026</time>
+            <span>6 min read</span>
+            <time datetime="2026-12-06">Dec 6, 2026</time>
           </p>
           <h2>
             <a href="pocket-alternative-calm-bookmark-manager.html"
@@ -103,17 +177,261 @@
             >
           </h2>
           <p>
-            After Pocket shut down, most replacements pushed noisy feeds or complex workspaces. Here
-            is how a clean, local-first collection keeps links easy to save and effortless to find.
+            After Pocket shut down, most replacements pushed noisy feeds or complex workspaces. Compare
+            your options and see how a clean, local-first collection works across Android and desktop.
           </p>
           <a class="blog-read-link" href="pocket-alternative-calm-bookmark-manager.html"
-            >Read essay <span aria-hidden="true">→</span></a
+            >Read guide</a
           >
         </div>
       </article>
 
-      <section class="blog-grid" aria-label="All essays">
-        <article class="blog-entry">
+      <div class="blog-filters" role="group" aria-label="Filter guides by topic">
+        <button type="button" class="blog-filter" data-topic="all" aria-pressed="true">
+          All essays (12)
+        </button>
+        <button type="button" class="blog-filter" data-topic="essays" aria-pressed="false">
+          Essays &amp; Culture
+        </button>
+        <button type="button" class="blog-filter" data-topic="bookmarking" aria-pressed="false">
+          Bookmarking &amp; Migration
+        </button>
+        <button type="button" class="blog-filter" data-topic="capture" aria-pressed="false">
+          Android &amp; Social Capture
+        </button>
+        <button type="button" class="blog-filter" data-topic="workflow" aria-pressed="false">
+          Developers &amp; Notes
+        </button>
+        <button type="button" class="blog-filter" data-topic="privacy" aria-pressed="false">
+          Local-First &amp; Backups
+        </button>
+      </div>
+
+      <section class="blog-grid" aria-label="All guides">
+        <article class="blog-entry" data-topic="essays">
+          <a class="blog-cover" href="stop-messaging-yourself-whatsapp-telegram-notes.html">
+            <img
+              src="assets/blog-chat-archive.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art twin lunar radio beacons linked by a dotted transmission arc"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Essays</span>
+            <span>5 min read</span>
+            <time datetime="2026-12-08">Dec 8, 2026</time>
+          </p>
+          <h3>
+            <a href="stop-messaging-yourself-whatsapp-telegram-notes.html"
+              >Stop messaging yourself: why chat apps make terrible archives</a
+            >
+          </h3>
+          <p>
+            WhatsApp Message Yourself and Telegram Saved Messages have zero capture friction—and
+            hide everything you care about inside one chronological tape.
+          </p>
+          <a class="blog-read-link" href="stop-messaging-yourself-whatsapp-telegram-notes.html"
+            >Read essay</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="essays">
+          <a class="blog-cover" href="why-people-hoard-100-browser-tabs.html">
+            <img
+              src="assets/blog-browser-tabs.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art row of lunar obelisks standing quietly along a dark ridge"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Essays</span>
+            <span>5 min read</span>
+            <time datetime="2026-12-08">Dec 8, 2026</time>
+          </p>
+          <h3>
+            <a href="why-people-hoard-100-browser-tabs.html"
+              >The psychology of 100 open tabs (and why bookmarks never helped)</a
+            >
+          </h3>
+          <p>
+            HCI research from Carnegie Mellon explains why closing a tab feels like losing working
+            memory—and why text bookmark bars fail to replace them.
+          </p>
+          <a class="blog-read-link" href="why-people-hoard-100-browser-tabs.html">Read essay</a>
+        </article>
+
+        <article class="blog-entry" data-topic="essays">
+          <a class="blog-cover" href="personal-internet-library-against-link-rot.html">
+            <img
+              src="assets/blog-link-rot.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art stone shelter beside an ancient arch on a quiet lunar ridge"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Essays</span>
+            <span>5 min read</span>
+            <time datetime="2026-12-08">Dec 8, 2026</time>
+          </p>
+          <h3>
+            <a href="personal-internet-library-against-link-rot.html"
+              >Your personal corner of the web is disappearing</a
+            >
+          </h3>
+          <p>
+            Pew Research found 38% of 2013 webpages are gone. Pair links with notes, images, and
+            portable JSON backups so good finds outlive dead feeds.
+          </p>
+          <a class="blog-read-link" href="personal-internet-library-against-link-rot.html"
+            >Read essay</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="essays">
+          <a class="blog-cover" href="calm-archive-vs-read-it-later-guilt.html">
+            <img
+              src="assets/blog-collectors-fallacy.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art lunar dome and stone cairn looking across quiet craters toward a small full moon"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Essays</span>
+            <span>5 min read</span>
+            <time datetime="2026-12-08">Dec 8, 2026</time>
+          </p>
+          <h3>
+            <a href="calm-archive-vs-read-it-later-guilt.html"
+              >The read-it-later graveyard: beating the Collector’s Fallacy</a
+            >
+          </h3>
+          <p>
+            Pocket’s shutdown exposed how many links we save and never open. Switch from an unread
+            homework queue to an active workshop collection.
+          </p>
+          <a class="blog-read-link" href="calm-archive-vs-read-it-later-guilt.html">Read essay</a>
+        </article>
+        <article class="blog-entry" data-topic="bookmarking">
+          <a class="blog-cover" href="best-visual-bookmark-manager-android-web.html">
+            <img
+              src="assets/blog-visual-grid.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art lunar gallery pavilion with arched frames on a crater ridge"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Visual Bookmarking</span>
+            <span>6 min read</span>
+          </p>
+          <h3>
+            <a href="best-visual-bookmark-manager-android-web.html"
+              >Visual bookmarking without algorithmic feeds on Android &amp; desktop</a
+            >
+          </h3>
+          <p>
+            Browse saves in a crisp masonry gallery, multi-image carousel, or compact list—plus
+            nested folders without subscription traps or recommendation noise.
+          </p>
+          <a class="blog-read-link" href="best-visual-bookmark-manager-android-web.html"
+            >Read guide</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="capture">
+          <a class="blog-cover" href="save-x-reddit-instagram-posts-one-place.html">
+            <img
+              src="assets/blog-social-capture.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art twin lunar relay dishes exchanging a dotted signal arc"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Social Capture</span>
+            <span>5 min read</span>
+          </p>
+          <h3>
+            <a href="save-x-reddit-instagram-posts-one-place.html"
+              >Save X posts, Reddit threads &amp; Instagram finds in one searchable feed</a
+            >
+          </h3>
+          <p>
+            Stop digging through three separate Saved tabs. Pull clean social previews, share
+            straight from Android, and group posts by topic across platforms.
+          </p>
+          <a class="blog-read-link" href="save-x-reddit-instagram-posts-one-place.html"
+            >Read guide</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="workflow">
+          <a class="blog-cover" href="developer-code-snippet-and-markdown-vault.html">
+            <img
+              src="assets/blog-code-vault.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art lunar library outpost inside a quiet crater basin"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Developers &amp; Notes</span>
+            <span>6 min read</span>
+          </p>
+          <h3>
+            <a href="developer-code-snippet-and-markdown-vault.html"
+              >Markdown notes, multi-file code snippets &amp; browser-only credentials</a
+            >
+          </h3>
+          <p>
+            Pair documentation links with multi-file code snippets, interactive checklists, keyboard
+            shortcuts (<code>/</code> &amp; <code>N</code>), and local-only credential notes.
+          </p>
+          <a class="blog-read-link" href="developer-code-snippet-and-markdown-vault.html"
+            >Read guide</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="bookmarking">
+          <a class="blog-cover" href="migrate-bookmarks-from-pocket-chrome-android.html">
+            <img
+              src="assets/blog-tab-migration.webp"
+              width="1376"
+              height="768"
+              alt="Monochrome pixel-art lunar shuttle ascending above a landing pad"
+              loading="lazy"
+            />
+          </a>
+          <p class="blog-meta">
+            <span>Migration Playbook</span>
+            <span>5 min read</span>
+          </p>
+          <h3>
+            <a href="migrate-bookmarks-from-pocket-chrome-android.html"
+              >Clear 50 open tabs &amp; move Pocket links into Anything in 10 minutes</a
+            >
+          </h3>
+          <p>
+            Use batch multi-URL capture with automatic deduplication, build clean folders, and keep a
+            permanent JSON archive that outlives any service shutdown.
+          </p>
+          <a class="blog-read-link" href="migrate-bookmarks-from-pocket-chrome-android.html"
+            >Read playbook</a
+          >
+        </article>
+
+        <article class="blog-entry" data-topic="workflow">
           <a class="blog-cover" href="save-links-notes-code-one-collection.html">
             <img
               src="assets/blog-one-collection.webp"
@@ -125,7 +443,7 @@
           </a>
           <p class="blog-meta">
             <span>Workflow</span>
-            <span>3 min read</span>
+            <span>5 min read</span>
           </p>
           <h3>
             <a href="save-links-notes-code-one-collection.html"
@@ -134,14 +452,14 @@
           </h3>
           <p>
             Stop splitting ideas across browser tabs, chat-to-self threads, and half-used note apps.
-            Keep every kind of find in one searchable space.
+            Keep every kind of find together with smart formatting.
           </p>
           <a class="blog-read-link" href="save-links-notes-code-one-collection.html"
-            >Read guide <span aria-hidden="true">→</span></a
+            >Read guide</a
           >
         </article>
 
-        <article class="blog-entry">
+        <article class="blog-entry" data-topic="capture">
           <a class="blog-cover" href="android-share-sheet-and-browser-extension.html">
             <img
               src="assets/blog-share-capture.webp"
@@ -153,23 +471,23 @@
           </a>
           <p class="blog-meta">
             <span>Android &amp; Web</span>
-            <span>3 min read</span>
+            <span>5 min read</span>
           </p>
           <h3>
             <a href="android-share-sheet-and-browser-extension.html"
-              >From Android share sheet to desktop: capturing finds in seconds</a
+              >From Android share sheet to Chrome extension: capture in seconds</a
             >
           </h3>
           <p>
-            Save links and posts straight from your phone’s share menu, paste multiple URLs without
-            duplicates, and sync cleanly to the web when you want it.
+            Save links and images straight from your phone’s share menu, clip pages from Chrome &amp;
+            Edge, or install the standalone desktop Web App.
           </p>
           <a class="blog-read-link" href="android-share-sheet-and-browser-extension.html"
-            >Read guide <span aria-hidden="true">→</span></a
+            >Read guide</a
           >
         </article>
 
-        <article class="blog-entry">
+        <article class="blog-entry" data-topic="privacy">
           <a class="blog-cover" href="local-first-notes-and-json-backups.html">
             <img
               src="assets/blog-local-first.webp"
@@ -181,7 +499,7 @@
           </a>
           <p class="blog-meta">
             <span>Local-First</span>
-            <span>4 min read</span>
+            <span>5 min read</span>
           </p>
           <h3>
             <a href="local-first-notes-and-json-backups.html"
@@ -189,13 +507,38 @@
             >
           </h3>
           <p>
-            Why Anything begins on your device before asking for a login—and how standard JSON
-            export keeps your bookmarks portable forever.
+            Why Anything begins on your device before asking for a login—plus honest privacy
+            boundaries and portable JSON export anytime.
           </p>
           <a class="blog-read-link" href="local-first-notes-and-json-backups.html"
-            >Read essay <span aria-hidden="true">→</span></a
+            >Read essay</a
           >
         </article>
+      </section>
+
+      <section class="blog-app-band" aria-label="Get Anything on web, Android, and Chrome">
+        <div>
+          <h2>Save your first link in <em>thirty seconds.</em></h2>
+          <p>
+            Start directly in your browser with no account wall, install the Android app from Google
+            Play, or add the Chrome &amp; Edge companion extension.
+          </p>
+        </div>
+        <div class="article-cta-actions">
+          <a class="blog-button" href="https://anything.universallabs.space/"
+            >Open web app</a
+          >
+          <a
+            class="blog-secondary-btn"
+            href="https://play.google.com/store/apps/details?id=app.anything.mobile"
+            >Google Play</a
+          >
+          <a
+            class="blog-read-link"
+            href="https://anything.universallabs.space/anything-extension.zip"
+            >Extension ZIP</a
+          >
+        </div>
       </section>
     </main>
 
@@ -204,9 +547,12 @@
       <nav class="blog-footer-links" aria-label="Blog links">
         <a href="https://anything.universallabs.space/">Web app</a>
         <a href="https://play.google.com/store/apps/details?id=app.anything.mobile">Google Play</a>
+        <a href="rss.xml">RSS</a>
         <a href="../privacy.html">Privacy Policy</a>
         <a href="../terms.html">Terms</a>
       </nav>
     </footer>
+
+    <script src="blog.js?v=20261208-4" defer></script>
   </body>
 </html>

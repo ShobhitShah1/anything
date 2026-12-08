@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101011" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta
+      name="description"
+      content="Organize multi-file code snippets, CLI commands, Markdown checklists, technical docs links, and browser-only credential notes inside one fast developer bookmark vault."
+    />
+    <title>Markdown Notes, Multi-File Code Snippets &amp; Local Credentials — Anything</title>
+    <link
+      rel="canonical"
+      href="https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
+    />
+    <meta property="og:site_name" content="Anything" />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Markdown Notes, Multi-File Code Snippets &amp; Browser-Only Credentials"
+    />
+    <meta
+      property="og:description"
+      content="A practical developer workflow: keep CLI commands, multi-file code snippets, Markdown specs, and documentation URLs side by side with keyboard-first speed."
+    />
+    <meta
+      property="og:url"
+      content="https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html"
+    />
+    <meta
+      property="og:image"
+      content="https://anything.universallabs.space/about/blog/assets/blog-code-vault.webp"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Markdown Notes, Multi-File Code Snippets &amp; Browser-Only Credentials"
+    />
+    <meta
+      name="twitter:description"
+      content="Keep multi-file code, Markdown checklists, tech links, and strictly browser-only local credentials organized in Anything."
+    />
+    <meta
+      name="twitter:image"
+      content="https://anything.universallabs.space/about/blog/assets/blog-code-vault.webp"
+    />
+    <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Anything",
+                "item": "https://anything.universallabs.space/about/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://anything.universallabs.space/about/blog/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Code Snippets & Markdown Vault"
+              }
+            ]
+          },
+          {
+            "@type": "Article",
+            "headline": "Markdown Notes, Multi-File Code Snippets & Browser-Only Credentials",
+            "description": "How developers use Anything to store multi-file code snippets, Markdown guides, interactive checklists, tech links, and browser-only credentials together.",
+            "mainEntityOfPage": "https://anything.universallabs.space/about/blog/developer-code-snippet-and-markdown-vault.html",
+            "datePublished": "2026-12-06",
+            "dateModified": "2026-12-06",
+            "wordCount": 840,
+            "image": "https://anything.universallabs.space/about/blog/assets/blog-code-vault.webp",
+            "author": {
+              "@type": "Person",
+              "name": "Shobhit Shah",
+              "url": "https://universallabs.space/"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Anything",
+              "url": "https://anything.universallabs.space/about/"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Anything support multiple files inside a single code snippet item?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Code items support multi-file tabs (such as keeping worker.ts, wrangler.toml, and README commands in a single card) with automatic language detection from file extensions."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Are local Credentials synced to Firebase cloud sync on the web?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. On the web app, Credential items are explicitly excluded from cloud sync and stored solely inside that browser's local storage. For critical production secrets or master passwords, use a dedicated encrypted password manager."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="blog-page">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="wordmark" href="../" aria-label="Anything home"
+        ><span class="site-symbol" aria-hidden="true"></span>anything.</a
+      >
+      <nav aria-label="Main">
+        <a href="../#collection">Collection</a>
+        <a href="../#anywhere">Android</a>
+        <a href="./" aria-current="page">Blog</a>
+      </nav>
+      <a class="header-action" href="https://anything.universallabs.space/"
+        >Open app</a
+      >
+    </header>
+
+    <main id="main" class="article-wrap">
+      <div class="article-topbar">
+        <a class="article-back" href="./">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All essays</span>
+        </a>
+        <div class="article-topbar-right">
+          <span class="article-crumb">Journal / Workflow</span>
+          <button type="button" class="article-copy-btn" data-copy-url>Copy link</button>
+        </div>
+      </div>
+
+      <header class="article-header">
+        <p class="blog-meta">
+          <span>Developers &amp; Notes</span>
+          <span>6 min read</span>
+          <time datetime="2026-12-06">Dec 6, 2026</time>
+        </p>
+        <h1>Markdown notes, <em>multi-file code snippets</em> &amp; local notes</h1>
+        <p class="article-standfirst">
+          Developers lose dozens of minutes every week re-googling the same nginx directive, SQL
+          window query, or setup checklist. Here is how to turn Anything into a calm engineering
+          shelf.
+        </p>
+      </header>
+
+      <figure class="article-hero">
+        <img
+          src="assets/blog-code-vault.webp"
+          width="1376"
+          height="768"
+          alt="Monochrome pixel-art lunar library outpost inside a quiet crater basin"
+        />
+        <figcaption>Docs, commands, and snippets in one keyboard-first collection.</figcaption>
+      </figure>
+
+      <div class="article-body">
+        <aside class="article-brief" aria-label="Developer features">
+          <p class="article-brief-label">Built for builders</p>
+          <ul>
+            <li>
+              <strong>Multi-file code tabs:</strong> Bundle paired files like
+              <code>schema.sql</code> and <code>seed.ts</code> inside a single save card.
+            </li>
+            <li>
+              <strong>Language auto-detection:</strong> Naming a file path infers syntax rules across
+              TypeScript, Python, SQL, Rust, Go, Bash, YAML, and JSON.
+            </li>
+            <li>
+              <strong>Keyboard-first speed:</strong> Press <code>/</code> to search, <code>N</code>
+              to open capture, and <code>Ctrl/Cmd + Enter</code> to commit immediately.
+            </li>
+          </ul>
+        </aside>
+
+        <h2>Why developer knowledge fragments so quickly</h2>
+        <p>
+          An average debugging session spawns four different artifacts: a GitHub issue URL, a bash
+          one-liner you stitched together from StackOverflow, a Markdown runbook of deployment steps,
+          and a staging test account login. Keeping links in Chrome, snippets in random Gists, and
+          commands in terminal history means nothing connects cleanly by project.
+        </p>
+
+        <h2>1. Multi-file code saves with context</h2>
+        <p>
+          Inside Anything’s <strong>Code</strong> composer, you do not have to create four separate
+          bookmarks for one setup pattern. Add multiple file tabs under a single save—for instance,
+          a Cloudflare Worker config paired with its handler code—and switch between tabs inside
+          the detail viewer with one-click copy.
+        </p>
+        <pre><code># Example project folder structure in Anything
+Folder: Infra / Cloudflare
+├── Link card:    "Workers Wrangler Routing Docs"
+├── Code card:    wrangler.toml + _headers + verify.sh
+└── Markdown:     "Pre-deploy Smoke Checklist" [✓]</code></pre>
+
+                <figure class="article-meme">
+          <div class="meme-gif-wrap">
+            <img
+              src="https://media.tenor.com/ksSt05zR4tsAAAAC/cat-typing.gif"
+              alt="Black cat typing rapidly on laptop meme"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption>Googling the same ffmpeg and Docker cleanup flags for the seventh time this year instead of saving the snippet once.</figcaption>
+        </figure>
+
+        <h2>2. Markdown runbooks &amp; live checklists</h2>
+        <p>
+          Create <strong>Markdown</strong> cards with tables, headings, code fences, and release
+          checklists—toggle preview directly while writing, or open full-screen <strong>Reader
+          view</strong> when walking through deployment steps cleanly. Plain <strong>Notes</strong>
+          also support interactive checklists and toggleable monospace typography for scratchpad
+          calculations or CLI flags.
+        </p>
+
+        <h2>3. Clear boundaries for browser-only Credentials &amp; Secrets</h2>
+        <p>
+          On the web app, Anything offers two distinct helper formats under <strong>More</strong>
+          when saving quick development test notes:
+        </p>
+        <ul>
+          <li>
+            <strong>Credentials (Browser-only):</strong> Saves username/website notes and a masked
+            password strictly in that browser’s local storage—explicitly blocked from cloud sync so
+            staging credentials never leave the machine.
+          </li>
+          <li>
+            <strong>Secrets (Masked on screen):</strong> Hides sensitive scratch text like dev API
+            base URLs or temporary tokens behind an eyeball toggle for screen sharing hygiene. Keep
+            production keys and critical logins in a dedicated hardware-encrypted password manager.
+          </li>
+        </ul>
+
+        <section class="article-faq" aria-label="Frequently asked questions">
+          <h2>Frequently asked questions</h2>
+          <details open>
+            <summary>Can I search inside code snippet bodies and filenames?</summary>
+            <p>
+              Yes. Pressing <code>/</code> anywhere in the collection searches titles, URLs, tags,
+              descriptions, Markdown bodies, and code file content—and you can narrow down further
+              with the <strong>Code</strong> or <strong>Markdown</strong> filter chips.
+            </p>
+          </details>
+          <details>
+            <summary>Can I run Anything without signing in on a work laptop?</summary>
+            <p>
+              Yes. Everything works locally in your browser right away with zero account needed, and
+              you can export clean <code>.json</code> snapshots for personal archiving anytime.
+            </p>
+          </details>
+        </section>
+
+        <section class="article-cta">
+          <div>
+            <h2>Organize your personal dev shelf</h2>
+            <p>Press <code>N</code> to save your first snippet—no setup wizard required.</p>
+          </div>
+          <div class="article-cta-actions">
+            <a class="blog-button" href="https://anything.universallabs.space/"
+              >Open web app</a
+            >
+            <a
+              class="blog-read-link"
+              href="https://github.com/ShobhitShah1/anything"
+              target="_blank"
+              rel="noopener noreferrer"
+              >View on GitHub</a
+            >
+          </div>
+        </section>
+
+        <section class="article-related" aria-label="Related guides">
+          <p class="article-related-label">Keep reading</p>
+          <div class="article-related-grid">
+            <a class="article-related-link" href="save-links-notes-code-one-collection.html">
+              <small>Workflow</small>
+              <span>One collection for links, notes, images &amp; code snippets</span>
+            </a>
+            <a class="article-related-link" href="local-first-notes-and-json-backups.html">
+              <small>Local-First</small>
+              <span>Honest privacy boundaries &amp; readable JSON backups</span>
+            </a>
+          </div>
+        </section>
+
+        <nav class="article-next" aria-label="More essays">
+          <a class="article-next-link article-next-prev" href="save-x-reddit-instagram-posts-one-place.html">
+            <small>Previous essay</small>
+            <span>Save X, Reddit & Instagram in one place</span>
+          </a>
+          <a class="article-next-link article-next-fwd" href="migrate-bookmarks-from-pocket-chrome-android.html">
+            <small>Next essay</small>
+            <span>Clear 50 tabs & move Pocket links</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+
+    <footer class="blog-footer wrap">
+      <span>© 2026 Anything · <a href="../">Product showcase</a></span>
+      <nav class="blog-footer-links" aria-label="Blog links">
+        <a href="https://anything.universallabs.space/">Web app</a>
+        <a href="https://play.google.com/store/apps/details?id=app.anything.mobile">Google Play</a>
+        <a href="../privacy.html">Privacy Policy</a>
+        <a href="../terms.html">Terms</a>
+      </nav>
+    </footer>
+    <script src="blog.js?v=20261208-4" defer></script>
+  </body>
+</html>

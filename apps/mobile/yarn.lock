@@ -2890,6 +2890,7 @@ __metadata:
     expo-sharing: "npm:~58.0.20"
     expo-speech-recognition: "npm:^58.0.0"
     expo-status-bar: "npm:~58.0.4"
+    expo-store-review: "npm:~58.0.3"
     expo-system-ui: "npm:~58.0.6"
     expo-updates: "npm:~58.0.21"
     lucide-react-native: "npm:^1.61.0"
@@ -4817,6 +4818,16 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/a2122869b12e0d301455f16780df6a81558d6cb75a78bd684a8e8352f383b32c1f7357da9172b86fdd98f9ba29b67d3a1ec8d5d425d9c50480a3fe4d2aaae834
+  languageName: node
+  linkType: hard
+
+"expo-store-review@npm:~58.0.3":
+  version: 58.0.3
+  resolution: "expo-store-review@npm:58.0.3"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: 10c0/9fea9ac41ebaa01c06898001becafff8e878406f30f40d345003eee2fe98e0f10b923a4b40474f77389c0df6459ee222216ee33c1b59782ff3334bd0fd5b3f42
   languageName: node
   linkType: hard
 

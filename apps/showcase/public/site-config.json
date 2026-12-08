@@ -45,7 +45,8 @@
           "title": "What is stored",
           "paragraphs": [
             "On your device or browser: saved content, folders, tags, preferences and local image/cache data. With Google sign-in: Firebase Authentication account identifiers and profile information. With sync enabled: eligible saved content and folders in Cloud Firestore. Large local images may remain on the original device.",
-            "For paid AI: Firebase account ID, subscription access checks, usage counts and an expiring request reservation. RevenueCat receives subscription/customer information; Google Play or Apple processes your purchase. Anything does not receive your full payment-card number or CVV."
+            "For paid AI: Firebase account ID, subscription access checks, usage counts and an expiring request reservation. RevenueCat receives subscription/customer information; Google Play or Apple processes your purchase. Anything does not receive your full payment-card number or CVV.",
+            "When the app requests ads, the Google Mobile Ads SDK may process your IP address, device identifiers, ad interactions and diagnostics for advertising, measurement and fraud prevention. The data Google receives depends on your device, consent choices and the app version."
           ]
         },
         {
@@ -69,7 +70,7 @@
         {
           "title": "Service providers",
           "paragraphs": [
-            "Firebase/Google provides authentication and optional collection sync. GitHub Pages hosts the web app and this website. Cloudflare hosts the AI gateway. Groq processes AI requests. RevenueCat checks purchase entitlements; Apple and Google operate checkout. Preview and remote-image services receive the requests needed to load those resources.",
+            "Firebase/Google provides authentication and optional collection sync. GitHub Pages hosts the web app and this website. Cloudflare hosts the AI gateway. Groq processes AI requests. Google AdMob serves ads in eligible mobile builds. RevenueCat checks purchase entitlements; Apple and Google operate checkout. Preview and remote-image services receive the requests needed to load those resources.",
             "Providers have their own privacy terms and may retain operational records under their policies. Anything does not promise that provider processing is anonymous, end-to-end encrypted, or used for no purpose beyond processing; review the providers' current policies before sending sensitive content."
           ]
         },
@@ -203,7 +204,7 @@
         {
           "title": "3. Request account and associated-data deletion",
           "paragraphs": [
-            "The current app does not include an automated account-deletion control. The operator must provide and test an in-app request route plus an external request method before a store release that requires them. Until those are operational, this page must not be presented as a completed deletion service.",
+            "In versions with an Account & data deletion entry, you can open this page from Settings under Privacy & data. The request option on this page is available once the operator has enabled and verified it.",
             "Once the operator enables requests below, send a request from the email associated with your Anything account. Do not send a password, payment-card number, ID document or private key. The operator may need to verify account ownership before deleting Firebase identity and associated cloud records. Subscription and provider records may have separate retention obligations."
           ]
         },

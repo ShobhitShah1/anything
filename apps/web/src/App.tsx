@@ -128,8 +128,6 @@ export function App() {
     duplicateTitle?: string;
   } | null>(null);
 
-  const showAds = import.meta.env.VITE_ADS_ENABLED !== 'false';
-
   useEffect(() => {
     if (!captureStatus) return;
     const timer = window.setTimeout(() => setCaptureStatus(''), 5000);
@@ -1043,8 +1041,6 @@ export function App() {
                       onOpenImage={(url, title, sourceId) => handleOpenImage(url, title, sourceId)}
                       onOpenDetail={handleOpenDetail}
                       isDark={isDark}
-                      showAds={showAds && !searchQuery.trim()}
-                      onOpenApps={() => setIsAppsOpen(true)}
                       selecting={selecting}
                       selectedIds={selectedIds}
                       onToggleSelect={toggleSelectId}
@@ -1062,8 +1058,6 @@ export function App() {
                   onDelete={handleDeleteItem}
                   onOpenItem={handleOpenDetail}
                   isDark={isDark}
-                  showAds={showAds && !searchQuery.trim()}
-                  onOpenApps={() => setIsAppsOpen(true)}
                   selecting={selecting}
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelectId}
@@ -1217,11 +1211,9 @@ export function App() {
             onEdit={handleEditItem}
             onOpenImage={handleOpenImage}
             onOpenWholeView={handleOpenWholeView}
-            onOpenApps={() => setIsAppsOpen(true)}
             folders={folders}
             onCreateFolder={handleCreateFolder}
             isDark={isDark}
-            showAds={showAds}
           />
         )}
       </AnimatePresence>

@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { guestLimitReached, GuestLimitError } from './guest-limit.ts';
 import { canShowAds } from './ad-eligibility.ts';
+import { prependSaves } from './collection-data.ts';
 
 const items = (count) =>
   Array.from({ length: count }, (_, id) => ({ id: String(id), type: 'note' }));
@@ -42,6 +43,7 @@ function collection(count, loginSucceeds = true, development = true) {
   runInNewContext(source, {
     exports,
     __DEV__: development,
+    process: { env: {} },
     require(name) {
       if (name === 'react')
         return {
@@ -75,7 +77,7 @@ function collection(count, loginSucceeds = true, development = true) {
         };
       if (name === '../theme') return { palettes: { light: {} } };
       if (name === '../utils/ad-eligibility') return { canShowAds };
-      if (name === '../utils/collection-data') return { emptyCollection: empty };
+      if (name === '../utils/collection-data') return { emptyCollection: empty, prependSaves };
       if (name === '../utils/guest-limit') return { guestLimitReached, GuestLimitError };
       if (name === '../utils/device-storage')
         return { saveText: async (_, __, value) => writes.push(JSON.parse(value)) };

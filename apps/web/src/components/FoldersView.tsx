@@ -17,10 +17,8 @@ import type { Folder, SavedItem } from '../types';
 import { FolderAppIcon } from './FolderAppIcon';
 import { CardItem } from './CardItem';
 import { ListView } from './ListView';
-import { CollectionAd } from './CollectionAd';
 import { imageSet, itemImage, itemText, matchesSaveSearch } from '../utils/itemHelpers';
 import { getItemTitle } from '../utils/itemTitle';
-import { injectFeedAd } from '../utils/adEligibility';
 import { sound } from '../utils/sound';
 
 interface FoldersViewProps {
@@ -75,7 +73,6 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
   const [addingExisting, setAddingExisting] = useState(false);
   const [existingQuery, setExistingQuery] = useState('');
   const [pickedItemIds, setPickedItemIds] = useState<string[]>([]);
-  const [adSeed] = useState(() => 0.42);
 
   const activeFolder = useMemo(
     () => folders.find((f) => f.id === activeFolderId) || null,
@@ -144,16 +141,6 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
       )
       .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.createdAt - a.createdAt);
   }, [items, activeFolder, existingQuery]);
-
-  const folderGridEntries = useMemo(
-    () => injectFeedAd(visibleFolders, !activeFolder && !query && visibleFolders.length > 0, adSeed),
-    [visibleFolders, activeFolder, query, adSeed],
-  );
-
-  const folderItemsFeed = useMemo(
-    () => injectFeedAd(folderItems, Boolean(activeFolder) && !query && folderItems.length > 0, adSeed + 0.17),
-    [folderItems, activeFolder, query, adSeed],
-  );
 
   const openCreate = (parentId?: string) => {
     setFormState({ mode: 'create', parentId });
@@ -488,9 +475,6 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
               <p className="text-xs text-[var(--muted)] max-w-sm mx-auto">
                 Save a find here, add existing items, or create a subfolder to keep related things together.
               </p>
-              <div className="pt-2">
-                <CollectionAd isDark={isDark} compact />
-              </div>
             </div>
           ) : folderLayout === 'list' ? (
             <ListView
@@ -503,23 +487,19 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
-              {folderItemsFeed.entries.map((entry) =>
-                entry.kind === 'ad' ? (
-                  <CollectionAd key={entry.id} isDark={isDark} />
-                ) : (
-                  <CardItem
-                    key={entry.id}
-                    item={entry.item}
-                    folderName={activeFolder.name}
-                    onTogglePin={onTogglePin}
-                    onDelete={onDelete}
-                    onUpdateItem={onUpdateItem}
-                    onOpenImage={onOpenImage}
-                    onOpenDetail={onOpenDetail}
-                    isDark={isDark}
-                  />
-                ),
-              )}
+              {folderItems.map((item) => (
+                <CardItem
+                  key={item.id}
+                  item={item}
+                  folderName={activeFolder.name}
+                  onTogglePin={onTogglePin}
+                  onDelete={onDelete}
+                  onUpdateItem={onUpdateItem}
+                  onOpenImage={onOpenImage}
+                  onOpenDetail={onOpenDetail}
+                  isDark={isDark}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -542,13 +522,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 items-start">
-              {folderGridEntries.entries.map((entry) =>
-                entry.kind === 'ad' ? (
-                  <CollectionAd key={entry.id} isDark={isDark} />
-                ) : (
-                  renderFolderTile(entry.item)
-                ),
-              )}
+              {visibleFolders.map((folder) => renderFolderTile(folder))}
             </div>
           )}
         </>

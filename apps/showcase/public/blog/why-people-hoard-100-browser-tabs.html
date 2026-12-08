@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101011" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta
+      name="description"
+      content="Why people keep 100 browser tabs open, what Carnegie Mellon's HCII tab study discovered about working memory and loss aversion, and how to close tabs without losing context."
+    />
+    <title>The Psychology of 100 Open Tabs (And Why Bookmarks Never Helped) — Anything</title>
+    <link
+      rel="canonical"
+      href="https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
+    />
+    <meta property="og:site_name" content="Anything" />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="The Psychology of 100 Open Tabs (And Why Bookmarks Never Helped)"
+    />
+    <meta
+      property="og:description"
+      content="Open tabs are not laziness. They are externalized working memory. Here is why standard browser bookmarks fail to replace them, and a calmer exit."
+    />
+    <meta
+      property="og:url"
+      content="https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html"
+    />
+    <meta
+      property="og:image"
+      content="https://anything.universallabs.space/about/blog/assets/blog-browser-tabs.webp"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="The Psychology of 100 Open Tabs (And Why Bookmarks Never Helped)"
+    />
+    <meta
+      name="twitter:description"
+      content="Research from Carnegie Mellon HCII explains tab hoarding—and shows why visual collections beat text bookmark trees."
+    />
+    <meta
+      name="twitter:image"
+      content="https://anything.universallabs.space/about/blog/assets/blog-browser-tabs.webp"
+    />
+    <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Anything",
+                "item": "https://anything.universallabs.space/about/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://anything.universallabs.space/about/blog/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Psychology of 100 Open Tabs"
+              }
+            ]
+          },
+          {
+            "@type": "Article",
+            "headline": "The Psychology of 100 Open Tabs (And Why Bookmarks Never Helped)",
+            "description": "What human-computer interaction research reveals about browser tab overload, why flat bookmark folders fail as working memory, and how to separate active tabs from your archive.",
+            "mainEntityOfPage": "https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html",
+            "datePublished": "2026-12-08",
+            "dateModified": "2026-12-08",
+            "wordCount": 940,
+            "image": "https://anything.universallabs.space/about/blog/assets/blog-browser-tabs.webp",
+            "author": {
+              "@type": "Person",
+              "name": "Shobhit Shah",
+              "url": "https://universallabs.space/"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Anything",
+              "url": "https://anything.universallabs.space/about/"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Why is it psychologically hard to close browser tabs?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Research from Carnegie Mellon University's Human-Computer Interaction Institute showed that people treat open tabs as externalized working memory and visual reminders of unfinished tasks, so closing a tab feels like losing a train of thought rather than cleaning up a window."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why doesn't Chrome's 'Bookmark All Tabs' fix tab hoarding?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Bookmark All Tabs dumps plain page titles into an out-of-sight folder tree with no visual thumbnails, notes, or context about why each tab mattered. Because returning to those folders feels blind, people prefer leaving tabs visible in the tab bar."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How can I safely clear 50 or more open tabs?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Split active tasks from future references: keep under ten tabs open for today's work, copy or export the remaining URLs into Anything by project folder with a quick one-line note if needed, then close the old windows knowing every link stays searchable."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="blog-page">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="wordmark" href="../" aria-label="Anything home"
+        ><span class="site-symbol" aria-hidden="true"></span>anything.</a
+      >
+      <nav aria-label="Main">
+        <a href="../#collection">Collection</a>
+        <a href="../#anywhere">Android</a>
+        <a href="./" aria-current="page">Blog</a>
+      </nav>
+      <a class="header-action" href="https://anything.universallabs.space/"
+        >Open app</a
+      >
+    </header>
+
+    <main id="main" class="article-wrap">
+      <div class="article-topbar">
+        <a class="article-back" href="./">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All essays</span>
+        </a>
+        <div class="article-topbar-right">
+          <span class="article-crumb">Journal / Essays</span>
+          <button type="button" class="article-copy-btn" data-copy-url>Copy link</button>
+        </div>
+      </div>
+
+      <header class="article-header">
+        <p class="blog-meta">
+          <span>Essays</span>
+          <span>5 min read</span>
+          <time datetime="2026-12-08">Dec 8, 2026</time>
+        </p>
+        <h1>The psychology of 100 open tabs (and why <em>bookmarks</em> never helped)</h1>
+        <p class="article-standfirst">
+          At some point every browser tab stops showing its title and shrinks down to a 16-pixel
+          favicon. You still refuse to close it, for reasons cognitive researchers have actually
+          measured.
+        </p>
+      </header>
+
+      <figure class="article-hero">
+        <img
+          src="assets/blog-browser-tabs.webp"
+          width="1376"
+          height="768"
+          alt="Monochrome pixel-art row of lunar obelisks standing quietly along a dark ridge"
+        />
+        <figcaption>Tabs were built for switching pages, not holding every active thread of your week.</figcaption>
+      </figure>
+
+      <div class="article-body">
+        <aside class="article-brief" aria-label="Key takeaways">
+          <p class="article-brief-label">Why tabs pile up</p>
+          <ul>
+            <li>
+              <strong>Measured friction:</strong> In Carnegie Mellon University's HCII study
+              <em>When the Tab Comes Due</em>, over 50% of participants struggled to close tabs and
+              roughly 30% described themselves as tab hoarders.
+            </li>
+            <li>
+              <strong>Tabs act as working memory:</strong> Closing a tab feels like deleting a
+              half-finished decision, so a 25% share of surveyed users kept pushing windows until
+              their browser crashed.
+            </li>
+            <li>
+              <strong>Text bookmark bars miss context:</strong> Visual cards and project folders let
+              you close the browser safely without losing what you were thinking about.
+            </li>
+          </ul>
+        </aside>
+
+        <p>
+          If you currently have three browser windows open across two monitors and cannot read a
+          single page title on the left half of your screen, you are not uniquely disorganized.
+          Human-computer interaction researchers at Carnegie Mellon University (Joseph Chee Chang,
+          Aniket Kittur, Nathan Hahn, Yongsung Kim, and co-authors) studied this exact habit in their
+          CHI paper <em>When the Tab Comes Due</em>.
+        </p>
+        <p>
+          Their findings put real numbers behind the joke of "tab bankruptcy." More than half of
+          participants reported difficulty closing tabs, around 30 percent identified as having a
+          tab hoarding problem, and about 25 percent had pushed open tabs far enough to crash their
+          browser or laptop. Crucially, people did not leave those pages open because they forgot how
+          the close button worked. They left them open because an open tab was doing mental work
+          the bookmark menu never did.
+        </p>
+
+        <h2>Three psychological reasons you keep the tab alive</h2>
+        <ul>
+          <li>
+            <strong>Externalized working memory:</strong> Each open tab stands in for a thought in
+            progress (compare these two flights, fix that TypeScript error, finish reading that
+            apartment thread). Closing the tab forces your brain to hold the task alone.
+          </li>
+          <li>
+            <strong>Loss aversion:</strong> Opening a tab is effortless; closing it feels final.
+            Even if you have not clicked that tab in eleven days, hitting <code>Cmd+W</code> feels
+            like throwing away an uncashed ticket.
+          </li>
+          <li>
+            <strong>Spatial recognition beats folder guessing:</strong> You might forget the page
+            name, yet you know it sits "two tabs left of YouTube in the dark window." Text bookmark
+            menus erase that visual anchor immediately.
+          </li>
+        </ul>
+
+                <figure class="article-meme">
+          <div class="meme-gif-wrap">
+            <img
+              src="https://media.tenor.com/gr25aYU-rroAAAAC/dumpsterfire-flooding.gif"
+              alt="Floating dumpster on fire saying Everything's Fine meme"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption>Laptop fan spinning at 7,200 RPM while I insist I still need all 64 open tabs.</figcaption>
+        </figure>
+
+        <h2>Why "Bookmark All Tabs" fails within 48 hours</h2>
+        <p>
+          Every browser already offers a one-click command to bookmark every tab in a window into a
+          dated folder. Practically nobody opens those folders afterward.
+        </p>
+        <p>
+          The moment 38 tabs disappear into a text tree labeled <code>Saved Tabs 12-08</code>, you
+          strip away images, formatting, project meaning, and the distinction between "buy this
+          charger today" and "cool CSS trick for next quarter." A wall of truncated text strings
+          raises the cost of returning so high that you start keeping tabs open again the very next
+          morning.
+        </p>
+
+        <h2>Separating active tabs from your archive</h2>
+        <p>
+          A browser tab bar is terrible storage, and a text bookmark bar is terrible working memory.
+          The fix is moving closed tabs into a place you can actually see at a glance:
+        </p>
+        <ol>
+          <li>
+            <strong>Cap your tab strip to today's session:</strong> Leave open only the pages needed
+            before tonight. Everything else belongs outside RAM.
+          </li>
+          <li>
+            <strong>Batch-drop research tabs by project:</strong> Paste a cluster of related URLs
+            into an Anything folder like <code>Auth Refactor</code> or <code>Kitchen Reno</code>.
+            Visual previews keep screenshots, X posts, and docs recognizable instead of turning them
+            into grey favicons.
+          </li>
+          <li>
+            <strong>Attach a four-word note when the title lies:</strong> Many web pages ship vague
+            titles like <em>Documentation — v2</em>. Dropping a quick note next to the card turns a
+            mystery tab into something useful six months later.
+          </li>
+        </ol>
+
+        <aside class="article-callout">
+          <p>
+            <strong>Wait for a clean break, not perfection:</strong> You do not need to audit every
+            existing window before starting. Keep one quiet archive open beside your browser, drop
+            the tabs you care about whenever a task pauses, and let yourself close the rest.
+          </p>
+        </aside>
+
+        <section class="article-faq" aria-label="Frequently asked questions">
+          <h2>Frequently asked questions</h2>
+          <details open>
+            <summary>How many browser tabs is too many?</summary>
+            <p>
+              Once titles truncate to tiny icons and you spend more time scanning tabs than reading
+              them (usually around 12 to 15 tabs per window), the tab bar has stopped working as fast
+              navigation and turned into cluttered storage.
+            </p>
+          </details>
+          <details>
+            <summary>Can Anything capture multiple open browser tabs quickly?</summary>
+            <p>
+              Yes. You can copy several URLs into Anything's capture bar at once (duplicates are
+              skipped cleanly), or save individual pages and highlighted text directly using the
+              Chrome and Edge extension.
+            </p>
+          </details>
+          <details>
+            <summary>What makes a collection feel less scary to close tabs into?</summary>
+            <p>
+              Rich visual cards, preserved social previews, instant keyword search, and project
+              folders. When finding a page takes two seconds visually, keeping 80 browser tabs open
+              stops feeling necessary.
+            </p>
+          </details>
+        </section>
+
+        <section class="article-cta">
+          <div>
+            <h2>Declare tab bankruptcy cleanly</h2>
+            <p>Close heavy browser windows while keeping every useful find visual and searchable.</p>
+          </div>
+          <div class="article-cta-actions">
+            <a class="blog-button" href="https://anything.universallabs.space/">Open web app</a>
+            <a
+              class="blog-read-link"
+              href="migrate-bookmarks-from-pocket-chrome-android.html"
+              >Read 10-minute cleanup playbook</a
+            >
+          </div>
+        </section>
+
+        <section class="article-related" aria-label="Related guides">
+          <p class="article-related-label">Keep reading</p>
+          <div class="article-related-grid">
+            <a class="article-related-link" href="migrate-bookmarks-from-pocket-chrome-android.html">
+              <small>Migration Playbook</small>
+              <span>Clear 50 open tabs and move Pocket links in 10 minutes</span>
+            </a>
+            <a class="article-related-link" href="personal-internet-library-against-link-rot.html">
+              <small>Essays</small>
+              <span>Your personal corner of the web is disappearing: keeping what matters</span>
+            </a>
+          </div>
+        </section>
+
+        <nav class="article-next" aria-label="More essays">
+          <a class="article-next-link article-next-prev" href="stop-messaging-yourself-whatsapp-telegram-notes.html">
+            <small>Previous essay</small>
+            <span>Stop messaging yourself</span>
+          </a>
+          <a class="article-next-link article-next-fwd" href="personal-internet-library-against-link-rot.html">
+            <small>Next essay</small>
+            <span>Your disappearing corner of the web</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+
+    <footer class="blog-footer wrap">
+      <span>© 2026 Anything · <a href="../">Product showcase</a></span>
+      <nav class="blog-footer-links" aria-label="Blog links">
+        <a href="https://anything.universallabs.space/">Web app</a>
+        <a href="https://play.google.com/store/apps/details?id=app.anything.mobile">Google Play</a>
+        <a href="rss.xml">RSS</a>
+        <a href="../privacy.html">Privacy Policy</a>
+        <a href="../terms.html">Terms</a>
+      </nav>
+    </footer>
+    <script src="blog.js?v=20261208-4" defer></script>
+  </body>
+</html>

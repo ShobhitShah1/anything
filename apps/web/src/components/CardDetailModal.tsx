@@ -28,7 +28,6 @@ import { SecretReveal } from './SecretReveal';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { FolderDropdown } from './FolderDropdown';
 import { ImageCarousel } from './ImageCarousel';
-import { CollectionAd } from './CollectionAd';
 import { XIcon } from './Icons';
 import {
   downloadImageFile,
@@ -57,11 +56,9 @@ interface CardDetailModalProps {
     initialIndex?: number,
   ) => void;
   onOpenWholeView?: (item: SavedItem) => void;
-  onOpenApps?: () => void;
   folders?: Folder[];
   onCreateFolder?: (name: string) => Folder;
   isDark?: boolean;
-  showAds?: boolean;
 }
 
 export const CardDetailModal: React.FC<CardDetailModalProps> = ({
@@ -74,11 +71,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   onEdit,
   onOpenImage,
   onOpenWholeView,
-  onOpenApps,
   folders = [],
   onCreateFolder,
   isDark = true,
-  showAds = true,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -931,19 +926,6 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             </div>
           )}
 
-          {showAds && item.type !== 'secret' && item.type !== 'credential' && (
-            <div className="pt-2">
-              <CollectionAd
-                isDark={isDark}
-                compact
-                slotKey={`detail-${item.id}`}
-                onOpenApps={() => {
-                  onClose();
-                  onOpenApps?.();
-                }}
-              />
-            </div>
-          )}
         </div>
       </div>
     </dialog>

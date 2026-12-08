@@ -44,7 +44,7 @@ export function renderLegalPage(config, key) {
       ];
       const link =
         section.link && Object.keys(policyNames).some((id) => `${id}.html` === section.link.href)
-          ? `<a class="policy-crosslink" href="${section.link.href}">${escape(section.link.label)} <span aria-hidden="true">↗</span></a>`
+          ? `<a class="policy-crosslink" href="${section.link.href}">${escape(section.link.label)}</a>`
           : '';
       return `<section class="legal-section" id="section-${i + 1}"><h2>${escape(section.title)}</h2>${paragraphs.map((text) => `<p>${escape(text)}</p>`).join('')}${link}</section>`;
     })
@@ -88,7 +88,7 @@ export function renderLegalPage(config, key) {
 </head>
 <body class="legal-page">
   <a class="skip" href="#legal-content">Skip to content</a>
-  <header class="site-header legal-header"><a class="wordmark" href="./"><span class="site-symbol" aria-hidden="true"></span>anything.</a><a class="header-action" href="./">Back to website <span aria-hidden="true">↗</span></a></header>
+  <header class="site-header legal-header"><a class="wordmark" href="./"><span class="site-symbol" aria-hidden="true"></span>anything.</a><a class="header-action" href="./">Back to website</a></header>
   <main class="legal-main wrap" id="legal-content">
     <header class="policy-heading"><p class="eyebrow">${escape(config.product.name)} / Legal & support</p><h1>${escape(title)}</h1><p class="legal-intro">${escape(page.subtitle)}</p>${updated ? `<p class="legal-meta">Updated ${escape(updated)}</p>` : ''}</header>
     <div class="policy-layout">

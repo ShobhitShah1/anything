@@ -11,7 +11,6 @@ import {
   Sun,
   Moon,
   Trash2,
-  Smartphone,
 } from 'lucide-react';
 import { ViewMode, SavedItem, ThemeMode } from '../types';
 import type { FilterCategory } from './FilterBar';
@@ -175,8 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-haspopup="dialog"
               className="mind-download-button"
             >
-              <Download aria-hidden="true" />
-              <span>Download app</span>
+              Download app
             </button>
 
             <button

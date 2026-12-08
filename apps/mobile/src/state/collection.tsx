@@ -31,6 +31,7 @@ import {
   emptyCollection as empty,
   validateCollection,
   mergeQueuedCollection,
+  prependSaves,
   removeCollectionItems,
   type CollectionData,
 } from '../utils/collection-data';
@@ -281,9 +282,9 @@ function useCollectionState(shareOnly: boolean) {
 
       await commit((value) => {
         const result = createQuickCaptures(text, value.items, linksOnly, folderId);
-        const items = [...result.items, ...value.items];
+        const next = prependSaves(value, result.items, !quiet);
 
-        if (quiet && guestLimitReached(value.items, items, !!auth?.currentUser)) {
+        if (quiet && guestLimitReached(value.items, next.items, !!auth?.currentUser)) {
           throw new GuestLimitError();
         }
 
@@ -295,7 +296,7 @@ function useCollectionState(shareOnly: boolean) {
               : 'Already in your collection',
           );
 
-        return created.length ? { ...value, items } : value;
+        return next;
       });
       enrich(created);
     },
@@ -303,16 +304,59 @@ function useCollectionState(shareOnly: boolean) {
   );
   const save = useCallback(
     async (item: SavedItem) => {
-      await commit((value) => ({
-        ...value,
-        items: value.items.some((existing) => existing.id === item.id)
-          ? value.items.map((existing) => (existing.id === item.id ? item : existing))
-          : [item, ...value.items],
-      }));
+      await commit((value) =>
+        value.items.some((existing) => existing.id === item.id)
+          ? {
+              ...value,
+              items: value.items.map((existing) => (existing.id === item.id ? item : existing)),
+            }
+          : prependSaves(value, [item]),
+      );
       enrich([item]);
     },
     [commit, enrich],
   );
+  useEffect(() => {
+    if (shareOnly || data.reviewPrompt !== 'pending' || Platform.OS === 'web') return;
+
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const canPrompt = () =>
+      AppState.currentState === 'active' && !AndroidLaunch?.isShareActivity?.();
+
+    const requestReview = async () => {
+      if (!canPrompt()) return;
+      const storeReview = await import('expo-store-review');
+      if (!(await storeReview.isAvailableAsync()) || disposed || !canPrompt()) return;
+
+      let claimed = false;
+      await commit((value) => {
+        if (disposed || !canPrompt() || value.reviewPrompt !== 'pending') return value;
+        claimed = true;
+
+        return { ...value, reviewPrompt: 'requested' };
+      });
+      if (claimed && canPrompt()) await storeReview.requestReview();
+    };
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (canPrompt()) {
+        // Let the capture sheet close and the saved item appear before asking for a review.
+        timer = setTimeout(() => void requestReview().catch(() => {}), 1_200);
+      }
+    };
+    const change = AppState.addEventListener('change', schedule);
+    const focus = Platform.OS === 'android' ? AppState.addEventListener('focus', schedule) : null;
+    schedule();
+
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      change.remove();
+      focus?.remove();
+    };
+  }, [commit, data.reviewPrompt, shareOnly]);
   const lastClipboard = useRef('');
   const canCaptureClipboard =
     !shareOnly &&
@@ -399,7 +443,8 @@ function useCollectionState(shareOnly: boolean) {
   const pro =
     !!uid && ((membership?.uid === uid && membership.active) || (__DEV__ && devProUid === uid));
   const adsEligible = !!uid && membership?.uid === uid && membership.adsEligible === true;
-  const showAds = canShowAds({ shareOnly, authReady, uid, pro, adsEligible });
+  const captureWithoutAds = __DEV__ && process.env.EXPO_PUBLIC_ANYTHING_CAPTURE_NO_ADS === '1';
+  const showAds = !captureWithoutAds && canShowAds({ shareOnly, authReady, uid, pro, adsEligible });
 
   return {
     data,

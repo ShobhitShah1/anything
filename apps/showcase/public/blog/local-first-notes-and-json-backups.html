@@ -10,12 +10,18 @@
     />
     <meta
       name="description"
-      content="Anything is local-first by default: start saving without an account, export your collection anytime as JSON, and enable cloud sync only when you want it."
+      content="Anything is local-first by default: start saving without an account, keep browser-only credentials out of cloud sync, and export your collection anytime as readable JSON."
     />
-    <title>Local First &amp; JSON Backups — Anything Journal</title>
+    <title>Local First, Privacy Boundaries &amp; JSON Backups — Anything Journal</title>
     <link
       rel="canonical"
       href="https://anything.universallabs.space/about/blog/local-first-notes-and-json-backups.html"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
     />
     <meta property="og:site_name" content="Anything" />
     <meta property="og:type" content="article" />
@@ -42,7 +48,7 @@
     />
     <meta
       name="twitter:description"
-      content="Why Anything begins on your device before asking for a login—and how standard JSON export keeps your saves portable."
+      content="Start saving on your device without an account wall, control what syncs, and export JSON backups anytime."
     />
     <meta
       name="twitter:image"
@@ -50,7 +56,7 @@
     />
     <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="../site.css" />
-    <link rel="stylesheet" href="blog.css?v=20261202-1" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -83,7 +89,8 @@
             "description": "Anything is local-first by default: start saving without an account, export your collection anytime as JSON, and enable cloud sync only when you want it.",
             "mainEntityOfPage": "https://anything.universallabs.space/about/blog/local-first-notes-and-json-backups.html",
             "datePublished": "2026-12-02",
-            "dateModified": "2026-12-02",
+            "dateModified": "2026-12-06",
+            "wordCount": 760,
             "image": "https://anything.universallabs.space/about/blog/assets/blog-local-first.webp",
             "author": {
               "@type": "Person",
@@ -112,23 +119,33 @@
         <a href="./" aria-current="page">Blog</a>
       </nav>
       <a class="header-action" href="https://anything.universallabs.space/"
-        >Open app <span aria-hidden="true">↗</span></a
+        >Open app</a
       >
     </header>
 
     <main id="main" class="article-wrap">
-      <a class="article-back" href="./"><span aria-hidden="true">←</span> All essays</a>
+      <div class="article-topbar">
+        <a class="article-back" href="./">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All essays</span>
+        </a>
+        <div class="article-topbar-right">
+          <span class="article-crumb">Journal / Local-First</span>
+          <button type="button" class="article-copy-btn" data-copy-url>Copy link</button>
+        </div>
+      </div>
 
       <header class="article-header">
         <p class="blog-meta">
           <span>Local-First</span>
-          <span>4 min read</span>
-          <time datetime="2026-12-02">Dec 2, 2026</time>
+          <span>5 min read</span>
+          <time datetime="2026-12-06">Updated Dec 6, 2026</time>
         </p>
         <h1>Start without an account, <em>own your collection</em> with JSON backups</h1>
         <p class="article-standfirst">
-          You should not have to hand over an email address just to try a notes and bookmarking
-          app—or worry about getting locked out of years of saved links.
+          You should never have to hand over an email address just to try a bookmark manager—or
+          worry about losing years of saved links when a company shuts down or locks exports behind
+          a paywall.
         </p>
       </header>
 
@@ -139,63 +156,128 @@
           height="768"
           alt="Monochrome pixel-art solitary lunar capsule resting on a quiet plain"
         />
-        <figcaption>Your collection starts on your device and stays exportable.</figcaption>
+        <figcaption>Your collection starts on your device and stays exportable forever.</figcaption>
       </figure>
 
       <div class="article-body">
-        <h2>Try the whole collection first</h2>
+        <aside class="article-brief" aria-label="Key takeaways">
+          <p class="article-brief-label">Ownership guarantees</p>
+          <ul>
+            <li>
+              <strong>Instant local start:</strong> Test capture, search, folders, and views with
+              zero login wall.
+            </li>
+            <li>
+              <strong>Human-readable JSON backup:</strong> Export and merge-import standard
+              <code>.json</code> files anytime on web or Android.
+            </li>
+            <li>
+              <strong>Clear sync boundaries:</strong> Browser-only credentials never touch cloud
+              sync, and plain disclosures tell you exactly when network calls happen.
+            </li>
+          </ul>
+        </aside>
+
+        <h2>Try the whole experience before signing in</h2>
         <p>
-          On both Android and the web, Anything starts locally on your device. You can create notes,
-          save links, organize folders, and test search immediately—no onboarding quiz and no forced
-          account wall. When you want to keep more than 10 saves on mobile or sync across devices,
-          you can sign in with Google and enable Cloud sync.
+          On both Android and the web, Anything starts locally on your device. Create Markdown notes,
+          clip links, test Masonry Grid vs. List vs. Folders views, and try search immediately—no
+          onboarding questionnaire and no account gate.
+        </p>
+        <p>
+          When you want cross-device synchronization between your phone and laptop (or want to go
+          beyond the 10-item local guest preview on mobile), sign in optionally with Google to sync
+          eligible saves cleanly via Firebase Firestore. Even then, your local copy stays responsive
+          if your train enters a tunnel.
         </p>
 
-        <h2>Portable JSON backups you can actually read</h2>
+        <h2>Portable JSON backups you can read without proprietary software</h2>
         <p>
-          In <strong>Settings → Export collection</strong> (and <strong>JSON backup</strong> on the
-          web), Anything exports your saves as a clean, standard <code>.json</code> file. You can
-          import that same backup back into the web app or Android app anytime—records merge safely
-          by ID and validate before updating your collection.
+          In <strong>Settings → Export saves</strong> (or <strong>Export collection</strong> on
+          Android), Anything writes your items out as a standard, cleanly structured
+          <code>.json</code> archive. You can inspect it in any text editor, commit it into your
+          personal archive, or import that exact JSON file into the web app or Android app anytime—records
+          validate before applying and merge cleanly by ID.
         </p>
 
-        <h2>Honest boundaries on privacy</h2>
+                <figure class="article-meme">
+          <div class="meme-gif-wrap">
+            <img
+              src="https://media.tenor.com/-v43I3HLWDgAAAAC/spongebob-dance.gif"
+              alt="SpongeBob happy victory dance meme"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption>Knowing you can export every note, link, and snippet as plain JSON anytime instead of getting locked inside a cloud shutdown.</figcaption>
+        </figure>
+
+        <h2>Honest boundaries on privacy and security</h2>
+        <p>
+          Instead of vague "military-grade" marketing claims, our
+          <a href="../privacy.html">Privacy Policy</a> and
+          <a href="../permissions.html">Permissions Guide</a> spell out exact system boundaries:
+        </p>
         <ul>
           <li>
-            <strong>Local stays local by default:</strong> Unsynced saves stay in your browser or
-            device storage. Export a backup before clearing site data or uninstalling.
+            <strong>Local data lives in device/browser storage:</strong> Unsynced saves remain on
+            your device. Always export a <code>.json</code> backup before clearing browser site data
+            or uninstalling an app.
           </li>
           <li>
-            <strong>Online features are explicit:</strong> Link previews, optional Google Cloud
-            sync, and optional AI prompts contact their respective services only when you use them.
+            <strong>Browser-only Credentials stay strictly local:</strong> On the web app, saved
+            Credentials live solely in that browser’s local storage and are explicitly excluded from
+            cloud sync. Masked Secret fields hide text from shoulder-surfing on screen rather than
+            performing end-to-end cryptographic vaulting—keep critical financial or master passwords
+            in a dedicated hardware-backed password manager.
           </li>
           <li>
-            <strong>Masked fields are not a password vault:</strong> Anything’s secret fields hide
-            text on screen for quick reference, not end-to-end encryption—keep real passwords and
-            payment details in a dedicated password manager.
+            <strong>Network requests happen only for explicit features:</strong> Fetching rich link
+            previews contacts Microlink, Noembed, Reddit, or FxTwitter for URLs you choose to save,
+            and optional cloud sync uses Firebase when you sign in.
           </li>
         </ul>
 
         <section class="article-cta">
           <div>
-            <h2>Start your collection today</h2>
-            <p>Calm, fast, and yours to export anytime.</p>
+            <h2>Own what you save</h2>
+            <p>No tracking pixels, no lock-in, and open source you can inspect on GitHub.</p>
           </div>
           <div class="article-cta-actions">
             <a class="blog-button" href="https://anything.universallabs.space/"
-              >Open web app <span aria-hidden="true">↗</span></a
+              >Open web app</a
             >
             <a
               class="blog-read-link"
               href="https://play.google.com/store/apps/details?id=app.anything.mobile"
-              >Get on Google Play <span aria-hidden="true">↗</span></a
+              >Get on Google Play</a
             >
           </div>
         </section>
 
+        <section class="article-related" aria-label="Related guides">
+          <p class="article-related-label">Keep reading</p>
+          <div class="article-related-grid">
+            <a class="article-related-link" href="migrate-bookmarks-from-pocket-chrome-android.html">
+              <small>Portability</small>
+              <span>Moving from Pocket and Chrome bookmarks into a portable JSON archive</span>
+            </a>
+            <a class="article-related-link" href="developer-code-snippet-and-markdown-vault.html">
+              <small>Developer Workflow</small>
+              <span>Storing Markdown docs, code files &amp; local credentials safely</span>
+            </a>
+          </div>
+        </section>
+
         <nav class="article-next" aria-label="More essays">
-          <a href="android-share-sheet-and-browser-extension.html">← Previous essay</a>
-          <a href="./">All essays →</a>
+          <a class="article-next-link article-next-prev" href="android-share-sheet-and-browser-extension.html">
+            <small>Previous essay</small>
+            <span>Android share sheet & extension</span>
+          </a>
+          <a class="article-next-link article-next-fwd" href="pocket-alternative-calm-bookmark-manager.html">
+            <small>Next essay</small>
+            <span>Pocket alternative & calm bookmarking</span>
+          </a>
         </nav>
       </div>
     </main>
@@ -209,5 +291,6 @@
         <a href="../terms.html">Terms</a>
       </nav>
     </footer>
+    <script src="blog.js?v=20261208-4" defer></script>
   </body>
 </html>

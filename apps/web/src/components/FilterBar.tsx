@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDownWideNarrow, CheckSquare, ChevronDown, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { ItemType, Folder } from '../types';
 import { sound } from '../utils/sound';
 import { FolderDropdown } from './FolderDropdown';
@@ -116,12 +116,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             }}
             className="collection-select"
           >
-            {selecting ? <X className="w-3.5 h-3.5" /> : <CheckSquare className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{selecting ? 'Done' : 'Select'}</span>
+            {selecting ? 'Done' : 'Select'}
           </button>
         )}
         <div className="collection-sort-control">
-          <ArrowDownWideNarrow className="collection-sort-icon" aria-hidden="true" />
           <select
             aria-label="Sort saves"
             value={sortOption}

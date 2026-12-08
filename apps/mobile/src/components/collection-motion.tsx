@@ -16,7 +16,7 @@ export const CollectionMotion = createContext<{
   liftedId: SharedValue<string | null>;
 } | null>(null);
 
-const timing = { duration: 300, easing: Easing.bezier(0.77, 0, 0.175, 1) };
+const timing = { duration: 300, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 
 function move(from: number, to: number) {
   'worklet';
@@ -49,20 +49,17 @@ export function useCollectionTransition(kind: 'position' | 'frame' | 'media') {
 
       if (!animate) return { initialValues: target, animations: target };
 
-      // Native layout captures the previous presentation before the destination is painted.
+      // FlashList can correct positions during a morph. Animate native origins so the next
+      // layout pass starts at the displayed position, including any movement still in flight.
       const initial = {
         ...target,
-        transform: [
-          { translateX: values.currentOriginX - target.originX },
-          { translateY: values.currentOriginY - target.originY },
-        ],
+        originX: values.currentOriginX,
+        originY: values.currentOriginY,
       };
       const animations = {
         ...target,
-        transform: [
-          { translateX: move(values.currentOriginX - target.originX, 0) },
-          { translateY: move(values.currentOriginY - target.originY, 0) },
-        ],
+        originX: move(values.currentOriginX, target.originX),
+        originY: move(values.currentOriginY, target.originY),
       };
 
       if (kind === 'frame') {
@@ -80,13 +77,10 @@ export function useCollectionTransition(kind: 'position' | 'frame' | 'media') {
           target.width > 0 && values.currentWidth > 0 ? values.currentWidth / target.width : 1;
 
         return {
-          initialValues: { ...initial, transform: [...initial.transform, { scale }] },
+          initialValues: { ...initial, transform: [{ scale }] },
           animations: {
             ...animations,
-            transform: [
-              ...animations.transform,
-              { scale: scale === 1 ? 1 : withTiming(1, timing) },
-            ],
+            transform: [{ scale: scale === 1 ? 1 : withTiming(1, timing) }],
           },
         };
       }

@@ -19,14 +19,17 @@ import {
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import Animated, {
   Easing,
+  Extrapolation,
   interpolate,
   useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Image from 'react-native-fast-image';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { BlurTargetView } from 'expo-blur';
@@ -105,7 +108,13 @@ const styles = StyleSheet.create({
 export default function Home() {
   const router = useRouter();
   const state = useCollection();
-  const { targetRef, topInset, onScroll, scrolled, options: headerOptions } = useScrollHeader();
+  const {
+    targetRef,
+    topInset,
+    onScroll,
+    scrolled,
+    options: headerOptions,
+  } = useScrollHeader(undefined, { customBlur: false });
   const { colors, data } = state;
   const { folder } = useLocalSearchParams<{ folder?: string }>();
   const { width, height } = useWindowDimensions();
@@ -177,6 +186,9 @@ export default function Home() {
     Keyboard.dismiss();
     setCaptureOpen(false);
   }, []);
+  const focusQuickCapture = useCallback(() => {
+    if (expanded.get()) quickRef.current?.focus();
+  }, [expanded]);
   const aiWorking = ai.phase !== 'idle';
   const generationPhase = ai.phase === 'thinking' || ai.phase === 'streaming' ? ai.phase : 'idle';
   const generating = generationPhase !== 'idle';
@@ -197,14 +209,6 @@ export default function Home() {
       }),
     );
   }, [reducedMotion, selecting, selectionMorph]);
-  const captureContentStyle = useAnimatedStyle(() => {
-    const progress = selectionMorph.get();
-
-    return {
-      opacity: interpolate(progress, [0, 0.6], [1, 0]),
-      transform: [{ translateY: 20 * progress }],
-    };
-  });
   const selectedSet = useMemo(() => new Set(selectedIds || []), [selectedIds]);
   const toggleCard = useCallback((id: string) => {
     haptic.tick();
@@ -286,40 +290,25 @@ export default function Home() {
 
   const fullPanelHeight = Math.max(captureHeight, (viewHeight || height) - topInset);
 
-  const panelHeight = useDerivedValue(() =>
-    withTiming(expanded.get() ? fullPanelHeight : captureHeight, {
-      duration: reducedMotion ? 0 : 240,
-      easing: Easing.out(Easing.quad),
-    }),
-  );
-
-  // The reveal clips a fixed-size editor so expansion does not reflow its text each frame.
-  const captureBodyStyle = useAnimatedStyle(() => {
-    const frame = captureFrame(
-      expanded.get() ? fullPanelHeight : captureHeight,
-      keyboard.height.get(),
-      insets.bottom,
-      keyboard.progress.get(),
-      expanded.get(),
-      0,
-    );
-
-    return { height: frame.height, paddingBottom: frame.paddingBottom };
-  });
-
   const expandProgress = useDerivedValue(() =>
     withTiming(expanded.get() ? 1 : 0, {
       duration: reducedMotion ? 0 : 240,
-      easing: Easing.out(Easing.quad),
+      easing: Easing.bezier(0.23, 1, 0.32, 1),
     }),
+  );
+  useAnimatedReaction(
+    () => expanded.get() && expandProgress.get() >= 0.7,
+    (readyToFocus, wasReady) => {
+      if (readyToFocus && !wasReady) scheduleOnRN(focusQuickCapture);
+    },
   );
 
   const homeHeaderStyle = useAnimatedStyle(() => {
     const p = expandProgress.get();
 
     return {
-      opacity: interpolate(p, [0, 0.45], [1, 0]),
-      transform: [{ translateY: interpolate(p, [0, 0.45], [0, -5]) }],
+      opacity: interpolate(p, [0, 0.45], [1, 0], Extrapolation.CLAMP),
+      transform: [{ translateY: reducedMotion ? 0 : -5 * Math.min(p / 0.45, 1) }],
     };
   });
 
@@ -328,20 +317,20 @@ export default function Home() {
     const expand = expandProgress.get();
 
     return {
-      opacity: interpolate(scroll, [0, 1], [1, 0]) * interpolate(expand, [0, 0.45], [1, 0]),
+      opacity: (1 - scroll) * interpolate(expand, [0, 0.45], [1, 0], Extrapolation.CLAMP),
       transform: [
         { translateX: interpolate(scroll, [0, 1], [0, -34]) },
-        { translateY: interpolate(expand, [0, 0.45], [0, -5]) },
+        { translateY: reducedMotion ? 0 : -5 * Math.min(expand / 0.45, 1) },
       ],
     };
   });
 
   const captureHeaderStyle = useAnimatedStyle(() => {
-    const p = expandProgress.get();
+    const opacity = interpolate(expandProgress.get(), [0.4, 1], [0, 1], Extrapolation.CLAMP);
 
     return {
-      opacity: interpolate(p, [0.4, 1], [0, 1]),
-      transform: [{ translateY: interpolate(p, [0.4, 1], [5, 0]) }],
+      opacity,
+      transform: [{ translateY: reducedMotion ? 0 : 5 * (1 - opacity) }],
     };
   });
 
@@ -354,42 +343,52 @@ export default function Home() {
     ),
   );
 
-  const captureStyle = useAnimatedStyle(() => {
-    const hidden = captureHidden.get() && !capturePinned.get();
-    const frame = captureFrame(
-      panelHeight.get(),
+  const frame = useDerivedValue(() =>
+    captureFrame(
+      captureHeight,
+      fullPanelHeight,
       keyboard.height.get(),
       insets.bottom,
       keyboard.progress.get(),
-      expanded.get(),
+      expandProgress.get(),
       scrollOffset.get(),
-    );
+    ),
+  );
+  const captureStyle = useAnimatedStyle(() => ({
+    height: frame.get().windowHeight,
+    opacity: captureVisibility.get(),
+    transform: [{ translateY: frame.get().translateY }],
+  }));
+  const captureRevealStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: frame.get().revealOffset }],
+  }));
+  const captureBackdropStyle = useAnimatedStyle(() => ({ opacity: expandProgress.get() }));
+  // Counter the clip's translation so the editor remains anchored while it is revealed.
+  const captureEditorStyle = useAnimatedStyle(() => ({
+    height: frame.get().editorHeight,
+    paddingBottom: frame.get().paddingBottom,
+    opacity: interpolate(expandProgress.get(), [0.18, 0.7], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: -frame.get().revealOffset }],
+  }));
+  const captureBarStyle = useAnimatedStyle(() => {
+    const selection = selectionMorph.get();
 
     return {
-      height: frame.height,
-      opacity: captureVisibility.get(),
-      transform: [
-        {
-          translateY: frame.translateY,
-        },
-      ],
+      paddingBottom: frame.get().paddingBottom,
+      opacity:
+        interpolate(expandProgress.get(), [0, 0.28], [1, 0], Extrapolation.CLAMP) *
+        interpolate(selection, [0, 0.6], [1, 0], Extrapolation.CLAMP),
+      transform: [{ translateY: reducedMotion ? 0 : 20 * selection }],
     };
   });
 
   const selectionShapeStyle = useAnimatedStyle(() => {
     const progress = selectionMorph.get();
-    const frame = captureFrame(
-      panelHeight.get(),
-      keyboard.height.get(),
-      insets.bottom,
-      keyboard.progress.get(),
-      expanded.get(),
-      scrollOffset.get(),
-    );
     const targetWidth = Math.min(520, width - 32);
     const targetHeight = 56;
     const baseHeight = captureHeight + 4;
     const targetY = captureHeight / 2 - insets.bottom - 12 - targetHeight / 2 - 2;
+
     return {
       opacity: interpolate(progress, [0, 1], [captureVisibility.get(), 1]),
       borderRadius: interpolate(progress, [0, 1], [0, 32]),
@@ -397,7 +396,7 @@ export default function Home() {
       transform: [
         {
           translateY:
-            frame.translateY * (1 - progress) +
+            frame.get().translateY * (1 - progress) +
             (targetY + keyboard.height.get() + insets.bottom * keyboard.progress.get()) * progress,
         },
         { scaleX: interpolate(progress, [0, 1], [(width + 4) / width, targetWidth / width]) },
@@ -425,7 +424,7 @@ export default function Home() {
     const hidden = selecting || (captureHidden.get() && !capturePinned.get());
 
     return {
-      pointerEvents: hidden ? 'none' : 'auto',
+      pointerEvents: hidden ? 'none' : 'box-none',
       accessibilityElementsHidden: hidden,
       importantForAccessibility: hidden ? 'no-hide-descendants' : 'auto',
     };
@@ -829,7 +828,7 @@ export default function Home() {
               extraData={listExtraData}
               CellRendererComponent={CollectionCell}
               data={feed.entries}
-              masonry={layout === 'grid'}
+              masonry
               numColumns={columns}
               maxItemsInRecyclePool={18}
               keyExtractor={(entry) => entry.id}
@@ -1001,19 +1000,17 @@ export default function Home() {
             left: 0,
             right: 0,
             bottom: -4,
-            height: (captureOpen ? fullPanelHeight : captureHeight) + 4,
+            height: captureHeight + 4,
             zIndex: 5,
             backgroundColor: colors.paper,
             borderTopColor: colors.line,
-            borderTopWidth: captureOpen ? 0 : 0.5,
-            opacity: captureOpen ? 0 : 1,
           },
           selectionShapeStyle,
         ]}
       />
 
       <Animated.View
-        pointerEvents={selecting ? 'none' : 'auto'}
+        pointerEvents={selecting ? 'none' : 'box-none'}
         collapsable={false}
         animatedProps={captureProps}
         accessibilityViewIsModal={captureOpen}
@@ -1023,9 +1020,6 @@ export default function Home() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: captureOpen ? colors.canvas : 'transparent',
-            borderTopWidth: captureOpen ? 0 : 0.5,
-            borderTopColor: colors.line,
             overflow: 'hidden',
             zIndex: 6,
           },
@@ -1033,130 +1027,105 @@ export default function Home() {
         ]}
       >
         <Animated.View
-          style={[
-            { position: 'absolute', left: 0, right: 0, bottom: 0 },
-            captureBodyStyle,
-            captureContentStyle,
-          ]}
+          pointerEvents="box-none"
+          style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, captureRevealStyle]}
         >
-          {captureOpen && (
-            <AiEditorLight
-              active={ai.enabled || ['listening', 'starting', 'finishing'].includes(ai.phase)}
-              working={aiWorking}
-            />
-          )}
-          <View
-            style={{
-              flex: 1,
-              minHeight: 0,
-              flexDirection: 'row',
-              maxWidth: 720,
-              width: '100%',
-              alignSelf: 'center',
-            }}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: colors.canvas },
+              captureBackdropStyle,
+            ]}
+          />
+          <Animated.View
+            pointerEvents={captureOpen ? 'auto' : 'none'}
+            accessibilityElementsHidden={!captureOpen}
+            importantForAccessibility={captureOpen ? 'auto' : 'no-hide-descendants'}
+            style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, captureEditorStyle]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open full capture screen"
-              disabled={saving}
-              onPress={() => openCapture()}
+            {captureOpen && (
+              <AiEditorLight
+                active={ai.enabled || ['listening', 'starting', 'finishing'].includes(ai.phase)}
+                working={aiWorking}
+              />
+            )}
+            <View
               style={{
-                display: captureOpen ? 'none' : 'flex',
-                width: 54,
-                minHeight: 58,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Plus size={22} color={colors.accent} strokeWidth={1.5} />
-            </Pressable>
-            <TextInput
-              allowFontScaling={false}
-              ref={quickRef}
-              accessibilityLabel={
-                captureOpen && ai.enabled ? 'What should AI make?' : 'Quick add text'
-              }
-              placeholder={captureOpen && ai.enabled ? 'What should I make?' : 'Keep something...'}
-              placeholderTextColor={colors.muted}
-              value={quickText}
-              autoCorrect={false}
-              autoCapitalize="none"
-              selection={
-                ai.phase === 'streaming' || ai.phase === 'listening' || ai.phase === 'finishing'
-                  ? { start: quickText.length, end: quickText.length }
-                  : undefined
-              }
-              onChangeText={setQuickText}
-              onFocus={() => setCaptureOpen(true)}
-              editable={!saving && !aiWorking}
-              multiline={captureOpen}
-              scrollEnabled={captureOpen}
-              numberOfLines={captureOpen ? undefined : 1}
-              textAlignVertical={captureOpen ? 'top' : 'center'}
-              style={{
-                display: rendered || generating ? 'none' : 'flex',
                 flex: 1,
                 minHeight: 0,
-                minWidth: 0,
-                paddingHorizontal: captureOpen ? 20 : 0,
-                paddingTop: captureOpen ? (quickCode ? 14 : 16) : 0,
-                paddingBottom: captureOpen ? (quickCode ? 14 : 16) : 0,
-                fontFamily: captureOpen && quickCode ? fonts.mono : undefined,
-                backgroundColor: 'transparent',
-                fontSize: captureOpen && quickCode ? 14 : type.body.fontSize,
-                lineHeight: captureOpen && quickCode ? 23 : type.body.lineHeight,
-                includeFontPadding: false,
-                color: colors.ink,
-              }}
-            />
-            {(rendered || generating) && (
-              <ScrollView
-                ref={responseRef}
-                style={{ flex: 1 }}
-                contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: 32 }}
-                onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-                  followResponse.current =
-                    contentOffset.y + layoutMeasurement.height >= contentSize.height - 64;
-                }}
-                scrollEventThrottle={100}
-                onContentSizeChange={() => {
-                  if (ai.phase === 'streaming' && followResponse.current)
-                    responseRef.current?.scrollToEnd({ animated: false });
-                }}
-              >
-                <AiResponseStatus
-                  prompt={
-                    generating && ai.phase === 'thinking' ? quickText : ai.generated?.prompt || ''
-                  }
-                  phase={generationPhase}
-                />
-                {ai.phase !== 'thinking' && (
-                  <MarkdownContent text={quickText} streaming={ai.phase === 'streaming'} />
-                )}
-              </ScrollView>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Paste and save clipboard"
-              accessibilityState={{ disabled: saving, busy: saving }}
-              disabled={saving}
-              onPress={() => void quickSave()}
-              style={{
-                display: captureOpen ? 'none' : 'flex',
-                minHeight: 58,
-                paddingHorizontal: 18,
-                alignItems: 'center',
-                justifyContent: 'center',
+                flexDirection: 'row',
+                maxWidth: 720,
+                width: '100%',
+                alignSelf: 'center',
               }}
             >
-              {saving ? (
-                <ActivityIndicator color={colors.accent} />
-              ) : (
-                <Clipboard size={19} color={colors.accent} strokeWidth={1.6} />
+              <TextInput
+                allowFontScaling={false}
+                ref={quickRef}
+                accessibilityLabel={
+                  captureOpen && ai.enabled ? 'What should AI make?' : 'Quick add text'
+                }
+                placeholder={
+                  captureOpen && ai.enabled ? 'What should I make?' : 'Keep something...'
+                }
+                placeholderTextColor={colors.muted}
+                value={quickText}
+                autoCorrect={false}
+                autoCapitalize="none"
+                selection={
+                  ai.phase === 'streaming' || ai.phase === 'listening' || ai.phase === 'finishing'
+                    ? { start: quickText.length, end: quickText.length }
+                    : undefined
+                }
+                onChangeText={setQuickText}
+                editable={captureOpen && !saving && !aiWorking}
+                multiline
+                textAlignVertical="top"
+                style={{
+                  display: rendered || generating ? 'none' : 'flex',
+                  flex: 1,
+                  minHeight: 0,
+                  minWidth: 0,
+                  paddingHorizontal: 20,
+                  paddingVertical: quickCode ? 14 : 16,
+                  fontFamily: quickCode ? fonts.mono : undefined,
+                  backgroundColor: 'transparent',
+                  fontSize: quickCode ? 14 : type.body.fontSize,
+                  lineHeight: quickCode ? 23 : type.body.lineHeight,
+                  includeFontPadding: false,
+                  color: colors.ink,
+                }}
+              />
+              {(rendered || generating) && (
+                <ScrollView
+                  ref={responseRef}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: 32 }}
+                  onScroll={({
+                    nativeEvent: { contentOffset, contentSize, layoutMeasurement },
+                  }) => {
+                    followResponse.current =
+                      contentOffset.y + layoutMeasurement.height >= contentSize.height - 64;
+                  }}
+                  scrollEventThrottle={100}
+                  onContentSizeChange={() => {
+                    if (ai.phase === 'streaming' && followResponse.current)
+                      responseRef.current?.scrollToEnd({ animated: false });
+                  }}
+                >
+                  <AiResponseStatus
+                    prompt={
+                      generating && ai.phase === 'thinking' ? quickText : ai.generated?.prompt || ''
+                    }
+                    phase={generationPhase}
+                  />
+                  {ai.phase !== 'thinking' && (
+                    <MarkdownContent text={quickText} streaming={ai.phase === 'streaming'} />
+                  )}
+                </ScrollView>
               )}
-            </Pressable>
-          </View>
-          {captureOpen && (
+            </View>
             <QuickCaptureToolbar
               ai={ai}
               hasText={hasText}
@@ -1165,7 +1134,74 @@ export default function Home() {
               onEdit={handleEdit}
               onSave={quickSaveText}
             />
-          )}
+          </Animated.View>
+        </Animated.View>
+        <Animated.View
+          pointerEvents={captureOpen ? 'none' : 'auto'}
+          accessibilityElementsHidden={captureOpen}
+          importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: captureHeight,
+              flexDirection: 'row',
+              maxWidth: 720,
+              marginHorizontal: 'auto',
+            },
+            captureBarStyle,
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open full capture screen"
+            disabled={saving}
+            onPress={() => openCapture()}
+            style={{ width: 54, minHeight: 58, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Plus size={22} color={colors.accent} strokeWidth={1.5} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Keep something"
+            accessibilityState={{ disabled: saving, expanded: captureOpen }}
+            disabled={saving}
+            onPress={() => setCaptureOpen(true)}
+            style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}
+          >
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={{
+                ...type.body,
+                includeFontPadding: false,
+                color: quickText ? colors.ink : colors.muted,
+              }}
+            >
+              {quickText || 'Keep something...'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Paste and save clipboard"
+            accessibilityState={{ disabled: saving, busy: saving }}
+            disabled={saving}
+            onPress={() => void quickSave()}
+            style={{
+              paddingHorizontal: 18,
+              minHeight: 58,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {saving ? (
+              <ActivityIndicator color={colors.accent} />
+            ) : (
+              <Clipboard size={19} color={colors.accent} strokeWidth={1.6} />
+            )}
+          </Pressable>
         </Animated.View>
       </Animated.View>
 

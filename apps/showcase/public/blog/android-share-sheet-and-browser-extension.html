@@ -10,12 +10,18 @@
     />
     <meta
       name="description"
-      content="Save links, images, and text from any app via the Android share sheet, batch-paste URLs without duplicates, and use the Chrome & Edge extension."
+      content="Capture links, images, and text from any Android app with Anything’s share sheet, batch-paste URLs without duplicates, and clip pages from Chrome & Edge."
     />
-    <title>From Android Share Sheet to Desktop Capture — Anything Journal</title>
+    <title>From Android Share Sheet to Desktop Extension — Anything Journal</title>
     <link
       rel="canonical"
       href="https://anything.universallabs.space/about/blog/android-share-sheet-and-browser-extension.html"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
     />
     <meta property="og:site_name" content="Anything" />
     <meta property="og:type" content="article" />
@@ -25,7 +31,7 @@
     />
     <meta
       property="og:description"
-      content="Share links and images straight from any Android app into a folder, or save pages from Chrome and Edge."
+      content="Share links and images straight from any Android app into a folder, batch-paste URLs without duplicates, or clip pages from Chrome and Edge."
     />
     <meta
       property="og:url"
@@ -42,7 +48,7 @@
     />
     <meta
       name="twitter:description"
-      content="Share links and images straight from any Android app into a folder, or save pages from Chrome and Edge."
+      content="Share links and images straight from any Android app into a folder, or clip web pages from Chrome and Edge."
     />
     <meta
       name="twitter:image"
@@ -50,7 +56,7 @@
     />
     <link rel="icon" type="image/png" href="../assets/icon.png?v=folded-a-1" />
     <link rel="stylesheet" href="../site.css" />
-    <link rel="stylesheet" href="blog.css?v=20261202-1" />
+    <link rel="stylesheet" href="blog.css?v=20261208-4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -83,7 +89,8 @@
             "description": "Save links, images, and text from any app via the Android share sheet, batch-paste URLs without duplicates, and use the Chrome & Edge extension.",
             "mainEntityOfPage": "https://anything.universallabs.space/about/blog/android-share-sheet-and-browser-extension.html",
             "datePublished": "2026-12-02",
-            "dateModified": "2026-12-02",
+            "dateModified": "2026-12-06",
+            "wordCount": 790,
             "image": "https://anything.universallabs.space/about/blog/assets/blog-share-capture.webp",
             "author": {
               "@type": "Person",
@@ -95,6 +102,27 @@
               "name": "Anything",
               "url": "https://anything.universallabs.space/about/"
             }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does the Anything browser extension track every website I visit?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The extension clips a page, link, or highlighted selection only when you actively trigger it—never tracking passive browsing history. Optional copy capture stays off unless you enable it and excludes password fields."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I save links on Android without switching away from Chrome, Reddit, or X?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Tap Android’s system Share button and select Anything to open the lightweight share overlay, assign a folder if desired, and return directly to the app you were reading."
+                }
+              }
+            ]
           }
         ]
       }
@@ -112,23 +140,33 @@
         <a href="./" aria-current="page">Blog</a>
       </nav>
       <a class="header-action" href="https://anything.universallabs.space/"
-        >Open app <span aria-hidden="true">↗</span></a
+        >Open app</a
       >
     </header>
 
     <main id="main" class="article-wrap">
-      <a class="article-back" href="./"><span aria-hidden="true">←</span> All essays</a>
+      <div class="article-topbar">
+        <a class="article-back" href="./">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>All essays</span>
+        </a>
+        <div class="article-topbar-right">
+          <span class="article-crumb">Journal / Capture</span>
+          <button type="button" class="article-copy-btn" data-copy-url>Copy link</button>
+        </div>
+      </div>
 
       <header class="article-header">
         <p class="blog-meta">
           <span>Android &amp; Web</span>
-          <span>3 min read</span>
-          <time datetime="2026-12-02">Dec 2, 2026</time>
+          <span>5 min read</span>
+          <time datetime="2026-12-06">Updated Dec 6, 2026</time>
         </p>
         <h1>From Android share sheet to desktop: <em>capturing finds in seconds</em></h1>
         <p class="article-standfirst">
-          A bookmark manager only works if saving takes less effort than leaving a tab open. Here is
-          how Anything captures links, images, and text on both mobile and desktop.
+          A bookmark manager only sticks if saving takes less friction than leaving another browser
+          tab open. Here is how Anything makes saving effortless on both Android phones and desktop
+          browsers.
         </p>
       </header>
 
@@ -139,63 +177,153 @@
           height="768"
           alt="Monochrome pixel-art lunar rover near a stone arch on the moon"
         />
-        <figcaption>Save without breaking your flow, then pick up on another screen.</figcaption>
+        <figcaption>Save without breaking your reading flow, then pick up on another screen.</figcaption>
       </figure>
 
       <div class="article-body">
-        <h2>1. Share straight from any Android app</h2>
+        <aside class="article-brief" aria-label="Capture shortcuts">
+          <p class="article-brief-label">Four fast capture paths</p>
+          <ul>
+            <li>
+              <strong>Android Share Menu:</strong> Share from Chrome, X, Reddit, Instagram, or
+              YouTube right into a chosen folder.
+            </li>
+            <li>
+              <strong>Chrome &amp; Edge Extension:</strong> Right-click any page, link, or
+              selected text to clip it into your web collection.
+            </li>
+            <li>
+              <strong>Batch URL Paste:</strong> Paste blocks of text containing several links—each
+              unique URL becomes its own clean card.
+            </li>
+            <li>
+              <strong>Installable Web App (PWA):</strong> Install Anything from Chrome or Edge as a
+              standalone desktop or phone window.
+            </li>
+          </ul>
+        </aside>
+
+        <h2>1. Save straight from Android’s system Share menu</h2>
         <p>
-          When you come across an article in Chrome, a thread on Reddit, a post on X, or an image
-          worth keeping, tap Android’s system <strong>Share</strong> button and choose
-          <strong>Anything</strong>. A lightweight translucent share sheet lets you pick a folder
-          and save immediately without losing your place in the original app.
+          When you come across an article in mobile Chrome, a technical discussion on Reddit, a post
+          on X, or an image worth referencing later, tap Android’s <strong>Share</strong> icon and
+          pick <strong>Anything</strong>.
+        </p>
+        <p>
+          Choose a folder in the Anything save sheet, then tap <strong>Save</strong>. Later, open
+          Anything and search for a word in the link’s title to reopen it. Try the whole workflow
+          with a link you already have open in Chrome.
         </p>
 
-        <h2>2. Paste multiple links at once</h2>
+        <h2>2. Install the Chrome &amp; Edge extension in under a minute</h2>
         <p>
-          Have five open tabs you want to clear out? Copy multiple URLs together and paste them into
-          Anything’s Quick Add. It parses each link into its own card and automatically skips
-          duplicates already in your collection.
+          On laptop or desktop, you can grab the browser extension ZIP directly from the
+          <strong>Get app</strong> dialog inside the web app or download
+          <a href="https://anything.universallabs.space/anything-extension.zip"
+            ><code>anything-extension.zip</code></a
+          >
+          directly:
+        </p>
+        <ol>
+          <li>Extract the downloaded ZIP into a permanent folder on your computer.</li>
+          <li>
+            Open Extensions in Chrome or Edge, enable <strong>Developer mode</strong>, and choose
+            <strong>Load unpacked</strong>.
+          </li>
+          <li>
+            Connect it to your Anything web address—right-click any page, link, or highlighted
+            quote to send it straight into your collection.
+          </li>
+        </ol>
+
+                <figure class="article-meme">
+          <div class="meme-gif-wrap">
+            <img
+              src="https://media.tenor.com/8JC0Q8897jwAAAAC/facepalm-picard.gif"
+              alt="Captain Picard facepalm meme"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption>Trying to manually highlight and copy a giant URL bar on mobile instead of tapping Share to Anything.</figcaption>
+        </figure>
+
+        <h2>3. Clear five open tabs in one batch paste</h2>
+        <p>
+          Found yourself staring at eight open tabs at the end of the workday? Copy a list of URLs—or
+          even an entire paragraph with links inside it—and paste it into the quick-link dock at
+          the bottom of the web app. Anything parses each valid URL separately, strips trailing
+          punctuation cleanly, builds rich preview cards, and automatically skips duplicates you
+          already saved earlier.
         </p>
 
-        <h2>3. Voice dictation &amp; optional clipboard capture</h2>
+        <h2>4. Voice dictation (mobile) &amp; opt-in clipboard capture</h2>
         <p>
-          When you are away from a keyboard, tap the microphone in Quick Add to dictate a draft note
-          hands-free. And if you want copied links detected automatically while Anything is open,
-          you can toggle <strong>Clipboard capture</strong> in Settings (off by default, and never
-          runs in the background).
+          On Android and iOS, tap the microphone inside Quick Add to dictate a quick note hands-free
+          while walking. Across web and desktop extension settings, you can also turn on
+          <strong>Auto-save clipboard</strong> while Anything is focused (off by default, with
+          password fields excluded by the extension so accidental secrets are not swept in).
         </p>
 
-        <h2>4. Desktop Chrome &amp; Edge companion</h2>
-        <p>
-          On desktop, open <strong>Download app → Browser extension</strong> inside the Anything web
-          app to grab the extension ZIP for Chrome and Edge. Pair it with optional Google sign-in
-          and <strong>Cloud sync</strong>, and anything you clip on your laptop appears on your
-          Android phone too.
-        </p>
+        <section class="article-faq" aria-label="Frequently asked questions">
+          <h2>Frequently asked questions</h2>
+          <details open>
+            <summary>Can I install Anything as a desktop app on Windows, Mac, or Linux?</summary>
+            <p>
+              Yes. Anything ships as an installable Progressive Web App (PWA). Click
+              <strong>Get app → Install Web App</strong> in Chrome or Edge (or the browser address
+              bar install icon) to run Anything in its own dedicated window.
+            </p>
+          </details>
+          <details>
+            <summary>What happens if I paste a link I already saved months ago?</summary>
+            <p>
+              Anything checks duplicates automatically in Quick Capture and Capture Sheet so your
+              collection stays tidy instead of filling up with repeated URLs.
+            </p>
+          </details>
+        </section>
 
         <section class="article-cta">
           <div>
-            <h2>Get Anything on your phone</h2>
-            <p>Install the Android app from Google Play or start on the web.</p>
+            <h2>Get Anything on Android &amp; Desktop</h2>
+            <p>Install from Google Play, open in Chrome, or clip with the browser extension.</p>
           </div>
           <div class="article-cta-actions">
             <a
               class="blog-button"
-              href="https://play.google.com/store/apps/details?id=app.anything.mobile"
-              >Get on Google Play <span aria-hidden="true">↗</span></a
+              href="https://play.google.com/store/apps/details?id=app.anything.mobile&amp;referrer=utm_source%3Danything_journal%26utm_medium%3Dwebsite%26utm_campaign%3Dandroid_share_guide"
+              >Get on Google Play</a
             >
             <a class="blog-read-link" href="https://anything.universallabs.space/"
-              >Open web app <span aria-hidden="true">↗</span></a
+              >Open web app</a
             >
           </div>
         </section>
 
+        <section class="article-related" aria-label="Related guides">
+          <p class="article-related-label">Keep reading</p>
+          <div class="article-related-grid">
+            <a class="article-related-link" href="save-x-reddit-instagram-posts-one-place.html">
+              <small>Social Capture</small>
+              <span>How to save X, Reddit, and Instagram posts cleanly via Android share sheet</span>
+            </a>
+            <a class="article-related-link" href="migrate-bookmarks-from-pocket-chrome-android.html">
+              <small>Tab Zero</small>
+              <span>Clearing 50 open browser tabs and migrating Pocket links quickly</span>
+            </a>
+          </div>
+        </section>
+
         <nav class="article-next" aria-label="More essays">
-          <a href="save-links-notes-code-one-collection.html">← Previous essay</a>
-          <a href="local-first-notes-and-json-backups.html"
-            >Next: Local-first &amp; JSON backups →</a
-          >
+          <a class="article-next-link article-next-prev" href="save-links-notes-code-one-collection.html">
+            <small>Previous essay</small>
+            <span>One collection for links, notes & code</span>
+          </a>
+          <a class="article-next-link article-next-fwd" href="local-first-notes-and-json-backups.html">
+            <small>Next essay</small>
+            <span>Start without an account & JSON backups</span>
+          </a>
         </nav>
       </div>
     </main>
@@ -209,5 +337,6 @@
         <a href="../terms.html">Terms</a>
       </nav>
     </footer>
+    <script src="blog.js?v=20261208-4" defer></script>
   </body>
 </html>
