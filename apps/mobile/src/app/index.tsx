@@ -16,7 +16,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import Animated, {
   Easing,
   Extrapolation,
@@ -108,19 +108,33 @@ const styles = StyleSheet.create({
 export default function Home() {
   const router = useRouter();
   const state = useCollection();
+  const reducedMotion = useReducedMotion();
+  const brandScrollProgress = useSharedValue(0);
+  const updateBrandScroll = useCallback(
+    (scrolled: boolean) => {
+      brandScrollProgress.set(
+        withTiming(scrolled ? 1 : 0, {
+          duration: reducedMotion ? 0 : 260,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+        }),
+      );
+    },
+    [brandScrollProgress, reducedMotion],
+  );
   const {
     targetRef,
     topInset,
     onScroll,
-    scrolled,
     options: headerOptions,
-  } = useScrollHeader(undefined, { customBlur: false });
+  } = useScrollHeader(undefined, {
+    customBlur: false,
+    onScrolledChange: updateBrandScroll,
+  });
   const { colors, data } = state;
   const { folder } = useLocalSearchParams<{ folder?: string }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboard = useReanimatedKeyboardAnimation();
-  const reducedMotion = useReducedMotion();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -142,18 +156,10 @@ export default function Home() {
   const responseRef = useRef<ScrollViewInstance>(null);
   const followResponse = useRef(true);
   const listRef = useRef<FlashListRef<FeedEntry<SavedItem>>>(null);
+  const requestedLayout = useRef(layout);
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
 
   const liftedId = useSharedValue<string | null>(null);
-  const brandScrollProgress = useSharedValue(0);
-  useEffect(() => {
-    brandScrollProgress.set(
-      withTiming(scrolled ? 1 : 0, {
-        duration: reducedMotion ? 0 : 260,
-        easing: Easing.bezier(0.22, 1, 0.36, 1),
-      }),
-    );
-  }, [brandScrollProgress, reducedMotion, scrolled]);
   const motionEnabled = useSharedValue(false);
   const expanded = useSharedValue(false);
   const captureHidden = useSharedValue(false);
@@ -242,7 +248,7 @@ export default function Home() {
     () => ({ layout, hiddenId, selectedIds }),
     [layout, hiddenId, selectedIds],
   );
-  const contextItem = data.items.find((item) => item.id === context?.id);
+  const contextItem = context ? data.items.find((item) => item.id === context.id) : undefined;
   const openCapture = (kind = filter) => {
     Keyboard.dismiss();
     router.push({
@@ -433,35 +439,67 @@ export default function Home() {
   const captureInset = selecting ? insets.bottom + 88 : captureHeight + 20;
 
   const columns = layout === 'grid' ? (width >= 800 ? 3 : width >= 350 ? 2 : 1) : 1;
-
-  const items = useMemo(
-    () =>
-      data.items
-        .filter((item) => {
-          if (folder && item.folderId !== folder) return false;
-          if (filter === 'pinned' && !item.isPinned) return false;
-          if (
-            !['all', 'pinned'].includes(filter) &&
-            item.type !== filter &&
-            !(filter === 'link' && item.type.endsWith('_post'))
-          )
-            return false;
-
-          return `${item.title} ${item.tags.join(' ')} ${item.type === 'secret' || item.type === 'credential' ? '' : itemText(item)}`
-            .toLowerCase()
-            .includes(query.toLowerCase());
-        })
-        .sort(
-          (a, b) =>
-            Number(b.isPinned) - Number(a.isPinned) ||
-            (sort === 'title'
-              ? a.title.localeCompare(b.title)
-              : sort === 'oldest'
-                ? a.createdAt - b.createdAt
-                : b.createdAt - a.createdAt),
-        ),
-    [data.items, folder, filter, query, sort],
+  const cardColumnWidth =
+    (Math.min(width, layout === 'focus' ? 680 : 1200) - space.md * 2) / columns;
+  const listCards = layout === 'list';
+  const renderCollectionEntry = useCallback<ListRenderItem<FeedEntry<SavedItem>>>(
+    ({ item: entry }) => (
+      <View style={{ alignItems: 'center' }}>
+        {entry.kind === 'ad' ? (
+          <CollectionAd
+            colors={colors}
+            width={cardColumnWidth}
+            list={listCards}
+            slotKey={entry.id}
+          />
+        ) : (
+          <SaveCard
+            item={entry.item}
+            width={cardColumnWidth}
+            list={listCards}
+            hidden={hiddenId === entry.item.id}
+            selecting={selecting}
+            selected={selectedSet.has(entry.item.id)}
+            onSelect={toggleCard}
+            onMenu={showContext}
+          />
+        )}
+      </View>
+    ),
+    [cardColumnWidth, colors, hiddenId, listCards, selectedSet, selecting, showContext, toggleCard],
   );
+
+  const items = useMemo(() => {
+    const search = query.toLowerCase();
+
+    return data.items
+      .filter((item) => {
+        if (folder && item.folderId !== folder) return false;
+        if (filter === 'pinned' && !item.isPinned) return false;
+        if (
+          !['all', 'pinned'].includes(filter) &&
+          item.type !== filter &&
+          !(filter === 'link' && item.type.endsWith('_post'))
+        )
+          return false;
+
+        return (
+          !search ||
+          `${item.title} ${item.tags.join(' ')} ${item.type === 'secret' || item.type === 'credential' ? '' : itemText(item)}`
+            .toLowerCase()
+            .includes(search)
+        );
+      })
+      .sort(
+        (a, b) =>
+          Number(b.isPinned) - Number(a.isPinned) ||
+          (sort === 'title'
+            ? a.title.localeCompare(b.title)
+            : sort === 'oldest'
+              ? a.createdAt - b.createdAt
+              : b.createdAt - a.createdAt),
+      );
+  }, [data.items, folder, filter, query, sort]);
   useEffect(() => {
     if (!motionEnabled.get()) return;
     const timer = setTimeout(() => motionEnabled.set(false), 340);
@@ -608,10 +646,10 @@ export default function Home() {
               iconSize={value === 'focus' ? 18 : 20}
               hitSlop={2}
               onPress={() => {
-                if (layout !== value) {
-                  prepareTransition();
-                  setLayout(value);
-                }
+                if (requestedLayout.current === value) return;
+                requestedLayout.current = value;
+                prepareTransition();
+                setLayout(value);
               }}
             />
           ))}
@@ -849,38 +887,7 @@ export default function Home() {
                 alignSelf: 'center',
               }}
               ListHeaderComponent={controls}
-              renderItem={({ item: entry }) => {
-                const colWidth =
-                  (Math.min(width, layout === 'focus' ? 680 : 1200) - space.md * 2) / columns;
-
-                if (entry.kind === 'ad') {
-                  return (
-                    <View style={{ alignItems: 'center' }}>
-                      <CollectionAd
-                        colors={colors}
-                        width={colWidth}
-                        list={layout === 'list'}
-                        slotKey={entry.id}
-                      />
-                    </View>
-                  );
-                }
-
-                return (
-                  <View style={{ alignItems: 'center' }}>
-                    <SaveCard
-                      item={entry.item}
-                      width={colWidth}
-                      list={layout === 'list'}
-                      hidden={hiddenId === entry.item.id}
-                      selecting={selecting}
-                      selected={selectedSet.has(entry.item.id)}
-                      onSelect={toggleCard}
-                      onMenu={showContext}
-                    />
-                  </View>
-                );
-              }}
+              renderItem={renderCollectionEntry}
               ListEmptyComponent={
                 <View
                   style={{

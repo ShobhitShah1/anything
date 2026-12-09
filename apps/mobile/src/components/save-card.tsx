@@ -28,10 +28,11 @@ export type CardAnchor = {
   list: boolean;
 };
 
+const cardDateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
 function fitCodePreview(code: string, maxChars: number) {
   return code
-    .split('\n')
-    .slice(0, 8)
+    .split('\n', 8)
     .map((line) => (line.length > maxChars ? `${line.slice(0, maxChars - 1)}…` : line))
     .join('\n');
 }
@@ -98,7 +99,7 @@ export const SaveCard = memo(function SaveCard({
   const generatedCodeTitle =
     item.type === 'code' &&
     (title === codeFile?.path.split(/[\\/]/).pop() ||
-      title === codeFile?.code.split('\n')[0].slice(0, 90));
+      title === codeFile?.code.split('\n', 1)[0].slice(0, 90));
   const showTitle =
     (item.type !== 'markdown' ||
       (!!item.title.trim() && !/^#{1,6}\s/.test(item.content.trimStart()))) &&
@@ -125,10 +126,13 @@ export const SaveCard = memo(function SaveCard({
           : item.type === 'note' && item.checklist?.length
             ? `${item.checklist.filter((check) => check.completed).length}/${item.checklist.length} done`
             : typeLabel(item);
-  const date = new Date(item.createdAt).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  });
+  const createdAt = new Date(item.createdAt);
+  const date =
+    list || !image
+      ? Number.isNaN(createdAt.getTime())
+        ? createdAt.toLocaleDateString()
+        : cardDateFormat.format(createdAt)
+      : '';
   const content = (
     <MotionPosition
       identity={item.id}

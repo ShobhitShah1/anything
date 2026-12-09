@@ -11,21 +11,35 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCollection } from '../state/collection';
 import { HeaderBackTitle } from './ui';
 
-export function useScrollHeader(title?: string, { customBlur = true } = {}) {
+export function useScrollHeader(
+  title?: string,
+  {
+    customBlur = true,
+    onScrolledChange,
+  }: {
+    customBlur?: boolean;
+    onScrolledChange?: (scrolled: boolean) => void;
+  } = {},
+) {
   const { colors, dark } = useCollection();
   const topInset = useHeaderHeight();
   const showCustomBlur = Platform.OS !== 'ios' && customBlur;
+  const hasBlur = Platform.OS === 'ios' || showCustomBlur;
   const targetRef = useRef<ComponentRef<typeof View>>(null);
   const [scrolled, setScrolled] = useState(false);
   const lastScrolled = useRef(false);
-  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = event.nativeEvent.contentOffset.y > 2;
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const next = event.nativeEvent.contentOffset.y > 2;
 
-    if (lastScrolled.current !== next) {
-      lastScrolled.current = next;
-      setScrolled(next);
-    }
-  }, []);
+      if (lastScrolled.current !== next) {
+        lastScrolled.current = next;
+        if (hasBlur) setScrolled(next);
+        onScrolledChange?.(next);
+      }
+    },
+    [hasBlur, onScrolledChange],
+  );
   const background = useCallback(
     () =>
       !scrolled ? (
@@ -56,13 +70,12 @@ export function useScrollHeader(title?: string, { customBlur = true } = {}) {
         : {}),
       headerTransparent: true,
       headerStyle: {
-        backgroundColor:
-          scrolled && (Platform.OS === 'ios' || showCustomBlur) ? 'transparent' : colors.canvas,
+        backgroundColor: scrolled && hasBlur ? 'transparent' : colors.canvas,
       },
       headerBlurEffect: Platform.OS === 'ios' && scrolled ? ('systemMaterial' as const) : undefined,
       headerBackground: showCustomBlur ? background : undefined,
     }),
-    [background, colors.canvas, scrolled, showCustomBlur, title],
+    [background, colors.canvas, hasBlur, scrolled, showCustomBlur, title],
   );
 
   return { targetRef, topInset, onScroll, scrolled, options };

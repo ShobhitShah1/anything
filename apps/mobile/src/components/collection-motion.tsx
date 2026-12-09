@@ -1,4 +1,11 @@
-import { createContext, useContext, useMemo, type ComponentProps, type ReactElement } from 'react';
+import {
+  createContext,
+  useContext,
+  useMemo,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -10,11 +17,39 @@ import Animated, {
 import { radius } from '../theme';
 import { crossesViewport } from '../utils/motion-geometry';
 
-export const CollectionMotion = createContext<{
+type CollectionMotionState = {
   enabled: SharedValue<boolean>;
   ids: readonly string[];
   liftedId: SharedValue<string | null>;
-} | null>(null);
+};
+
+type TransitionKind = 'position' | 'frame' | 'media';
+
+const CollectionMotionContext = createContext<
+  (CollectionMotionState & Record<TransitionKind, LayoutAnimationFunction>) | null
+>(null);
+
+export function CollectionMotion({
+  value,
+  children,
+}: {
+  value: CollectionMotionState;
+  children: ReactNode;
+}) {
+  const position = useMotionTransition('position', value.enabled);
+  const frame = useMotionTransition('frame', value.enabled);
+  const media = useMotionTransition('media', value.enabled);
+  const context = useMemo(
+    () => ({ ...value, position, frame, media }),
+    [value, position, frame, media],
+  );
+
+  return <CollectionMotionContext value={context}>{children}</CollectionMotionContext>;
+}
+
+export function useCollectionTransition(kind: TransitionKind) {
+  return useContext(CollectionMotionContext)?.[kind];
+}
 
 const timing = { duration: 300, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 
@@ -24,15 +59,13 @@ function move(from: number, to: number) {
   return Math.abs(from - to) > 0.5 ? withTiming(to, timing) : to;
 }
 
-export function useCollectionTransition(kind: 'position' | 'frame' | 'media') {
-  const enabled = useContext(CollectionMotion)?.enabled;
-
+function useMotionTransition(kind: TransitionKind, enabled: SharedValue<boolean>) {
   return useMemo<LayoutAnimationFunction>(
     () => (values) => {
       'worklet';
 
       const animate =
-        enabled?.get() === true &&
+        enabled.get() &&
         crossesViewport(
           values.currentGlobalOriginY,
           values.currentHeight,
@@ -104,7 +137,7 @@ export function CollectionCell({
   index = 0,
   ...props
 }: ComponentProps<typeof View> & { index?: number }) {
-  const motion = useContext(CollectionMotion);
+  const motion = useContext(CollectionMotionContext);
 
   return <MotionPosition {...props} identity={motion?.ids[index] ?? String(index)} />;
 }
@@ -123,7 +156,7 @@ export function CardFrame({
   children: ReactElement;
 }) {
   const layout = useCollectionTransition('frame');
-  const liftedId = useContext(CollectionMotion)?.liftedId;
+  const liftedId = useContext(CollectionMotionContext)?.liftedId;
   const visibility = useAnimatedStyle(() => ({
     opacity: liftedId ? (liftedId.get() === identity ? 0 : 1) : hidden ? 0 : 1,
   }));

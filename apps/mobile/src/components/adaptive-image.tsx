@@ -67,6 +67,7 @@ export function AdaptiveImage({
     [objectFit, mediaWidth, mediaHeight, aspectRatio],
   );
   const layout = useCollectionTransition('media');
+  const MediaImage = animateLayout ? AnimatedImage : Image;
 
   useEffect(() => {
     if (status.uri !== uri || !status.failed || status.retry) return;
@@ -80,22 +81,25 @@ export function AdaptiveImage({
 
   return (
     <View
-      onLayout={({ nativeEvent: { layout } }) => {
-        if (
-          width === undefined &&
-          (Math.abs(box.width - layout.width) > 0.5 || Math.abs(box.height - layout.height) > 0.5)
-        )
-          setBox({ width: layout.width, height: layout.height });
-      }}
+      onLayout={
+        width === undefined
+          ? ({ nativeEvent: { layout } }) => {
+              if (
+                Math.abs(box.width - layout.width) > 0.5 ||
+                Math.abs(box.height - layout.height) > 0.5
+              )
+                setBox({ width: layout.width, height: layout.height });
+            }
+          : undefined
+      }
       style={[
         thumbnail ? { width: '100%', height: '100%' } : { width: '100%', aspectRatio },
         style,
       ]}
     >
-      <AnimatedImage
+      <MediaImage
         layout={animateLayout ? layout : undefined}
         source={source}
-
         recyclingKey={uri}
         objectFit={objectFit}
         transition={0}
