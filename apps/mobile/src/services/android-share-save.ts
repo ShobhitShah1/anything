@@ -11,6 +11,7 @@ import type { SavedItem } from '../shared/types';
 import { findDuplicateItem } from '../shared/utils/clipboard';
 import type { useCollection } from '../state/collection';
 import { itemUrl } from '../utils/item';
+import { prependSaves } from '../utils/collection-data';
 import { processShareIntent } from './share-intent';
 
 export type AndroidShareFile = Pick<ShareIntentFile, 'path'> &
@@ -110,7 +111,7 @@ export async function saveAndroidShare({
       return !url || !findDuplicateItem(url, value.items);
     });
 
-    return saved.length ? { ...value, items: [...saved, ...value.items] } : value;
+    return prependSaves(value, saved);
   });
   enrich(saved);
 

@@ -2,7 +2,15 @@ import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Keyboard,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { useEffect, useRef } from 'react';
 import * as SystemUI from 'expo-system-ui';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -17,7 +25,8 @@ import { ShareIntentListener } from '../components/share-intent-listener';
 import { billingClient } from '../services/billing';
 import { hasPro } from '../utils/billing-config';
 import { confirmedFreeAccount } from '../utils/ad-eligibility';
-import { syncAdsEligibility, warmAds } from '../services/ads';
+import { isInterstitialShowing, syncAdsEligibility, warmAds } from '../services/ads';
+import AndroidLaunch from '../../modules/anything-launch';
 
 function Routes() {
   const state = useCollection();
@@ -26,7 +35,67 @@ function Routes() {
   const { colors, dark, ready, error } = state;
   const systemBackgroundSet = useRef(false);
   const uid = state.user?.uid;
-  const { setMembership } = state;
+  const { setMembership, commit } = state;
+  const reviewPending = state.data.reviewPrompt === 'pending';
+  const route = segments[0];
+  const canReviewHere =
+    ready &&
+    !state.signInPrompt &&
+    (!route || route === 'index' || route === 'folder' || route === 'folders' || route === 'item');
+  const reviewRouteReady = useRef(false);
+  useEffect(() => {
+    reviewRouteReady.current = canReviewHere;
+  }, [canReviewHere]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !reviewPending || !canReviewHere) return;
+
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const canPrompt = () =>
+      reviewRouteReady.current &&
+      AppState.currentState === 'active' &&
+      !AndroidLaunch?.isShareActivity?.() &&
+      !Keyboard.isVisible() &&
+      !isInterstitialShowing();
+    const requestReview = async () => {
+      if (disposed || !canPrompt()) return;
+      const storeReview = await import('expo-store-review');
+      if (!(await storeReview.isAvailableAsync()) || disposed || !canPrompt()) return;
+
+      let claimed = false;
+      await commit((value) => {
+        if (disposed || !canPrompt() || value.reviewPrompt !== 'pending') return value;
+        claimed = true;
+
+        return { ...value, reviewPrompt: 'requested' };
+      });
+      if (!claimed) return;
+      if (canPrompt()) await storeReview.requestReview();
+      else {
+        await commit((value) =>
+          value.reviewPrompt === 'requested' ? { ...value, reviewPrompt: 'pending' } : value,
+        );
+      }
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      // Give the return transition time to settle before presenting the system prompt.
+      if (canPrompt()) timer = setTimeout(() => void requestReview().catch(() => {}), 1_200);
+    };
+    const change = AppState.addEventListener('change', schedule);
+    const focus = Platform.OS === 'android' ? AppState.addEventListener('focus', schedule) : null;
+    const keyboard = Keyboard.addListener('keyboardDidHide', schedule);
+    schedule();
+
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      change.remove();
+      focus?.remove();
+      keyboard.remove();
+    };
+  }, [canReviewHere, commit, reviewPending]);
 
   useEffect(() => {
     if (!uid) return;

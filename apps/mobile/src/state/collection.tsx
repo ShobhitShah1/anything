@@ -316,47 +316,6 @@ function useCollectionState(shareOnly: boolean) {
     },
     [commit, enrich],
   );
-  useEffect(() => {
-    if (shareOnly || data.reviewPrompt !== 'pending' || Platform.OS === 'web') return;
-
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const canPrompt = () =>
-      AppState.currentState === 'active' && !AndroidLaunch?.isShareActivity?.();
-
-    const requestReview = async () => {
-      if (!canPrompt()) return;
-      const storeReview = await import('expo-store-review');
-      if (!(await storeReview.isAvailableAsync()) || disposed || !canPrompt()) return;
-
-      let claimed = false;
-      await commit((value) => {
-        if (disposed || !canPrompt() || value.reviewPrompt !== 'pending') return value;
-        claimed = true;
-
-        return { ...value, reviewPrompt: 'requested' };
-      });
-      if (claimed && canPrompt()) await storeReview.requestReview();
-    };
-
-    const schedule = () => {
-      clearTimeout(timer);
-      if (canPrompt()) {
-        // Let the capture sheet close and the saved item appear before asking for a review.
-        timer = setTimeout(() => void requestReview().catch(() => {}), 1_200);
-      }
-    };
-    const change = AppState.addEventListener('change', schedule);
-    const focus = Platform.OS === 'android' ? AppState.addEventListener('focus', schedule) : null;
-    schedule();
-
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      change.remove();
-      focus?.remove();
-    };
-  }, [commit, data.reviewPrompt, shareOnly]);
   const lastClipboard = useRef('');
   const canCaptureClipboard =
     !shareOnly &&

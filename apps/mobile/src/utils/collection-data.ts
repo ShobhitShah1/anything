@@ -96,8 +96,7 @@ export function prependSaves(
   return {
     ...value,
     items: [...items, ...value.items],
-    reviewPrompt:
-      askForReview && !value.items.length && !value.reviewPrompt ? 'pending' : value.reviewPrompt,
+    reviewPrompt: askForReview ? (value.reviewPrompt ?? 'pending') : value.reviewPrompt,
   };
 }
 // Keep local edits made while a received server snapshot was waiting for the disk queue.

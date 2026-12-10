@@ -25,14 +25,16 @@ test('dark is the default while explicitly saved appearance preferences are pres
   for (const theme of ['light', 'dark', 'system'])
     assert.equal(validateCollection({ ...collection(), theme }).theme, theme);
 });
-test('only a first explicit save queues a review and the request survives clearing saves', () => {
+test('the first eligible new save queues a review even in an existing collection', () => {
   const fresh = validateCollection(collection());
   assert.equal(prependSaves(fresh, []), fresh);
-  assert.equal(prependSaves(fresh, [note('auto')], false).reviewPrompt, undefined);
+  const automatic = prependSaves(fresh, [note('auto')], false);
+  assert.equal(automatic.reviewPrompt, undefined);
+  assert.equal(prependSaves(automatic, [note('manual')]).reviewPrompt, 'pending');
   assert.equal(prependSaves(fresh, [note('first'), note('second')]).reviewPrompt, 'pending');
   assert.equal(
     prependSaves(validateCollection(collection(note('existing'))), [note('new')]).reviewPrompt,
-    undefined,
+    'pending',
   );
 
   const requested = validateCollection({ ...fresh, reviewPrompt: 'requested' });

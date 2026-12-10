@@ -285,6 +285,10 @@ export async function syncAdsEligibility(allowed: boolean) {
   warmNativePool();
 }
 
+export function isInterstitialShowing() {
+  return interstitialShowing;
+}
+
 export function noteAdTransition() {
   if (!adsAllowed) return;
   actionsSinceLast += 1;

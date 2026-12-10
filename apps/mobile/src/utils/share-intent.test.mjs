@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { prependSaves } from './collection-data.ts';
 
 function transpileAndRun(relativePath, mocks = {}) {
   const exports = {};
@@ -93,6 +94,7 @@ test('Android saves shared links in the chosen folder or without a folder in one
     './share-intent': { processShareIntent },
     '../shared/utils/clipboard': clipboard,
     '../utils/item': { itemUrl: (item) => item.url },
+    '../utils/collection-data': { prependSaves },
     'expo-crypto': {},
     'expo-file-system/legacy': {},
   });
@@ -118,6 +120,7 @@ test('Android saves shared links in the chosen folder or without a folder in one
     assert.equal(await saveAndroidShare(input), true);
     assert.equal(collection.items[0].title, 'Shared article');
     assert.equal(collection.items[0].folderId, folderId);
+    assert.equal(collection.reviewPrompt, 'pending');
     assert.equal(await saveAndroidShare(input), false);
     assert.equal(writes, 1);
     await assert.rejects(
