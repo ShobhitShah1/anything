@@ -145,7 +145,8 @@ export default function Home() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [controlsHeight, setControlsHeight] = useState(0);
-  const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteIds, setDeleteIds] = useState<readonly string[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [context, setContext] = useState<CardAnchor | null>(null);
@@ -202,10 +203,10 @@ export default function Home() {
     (ids: string[] = []) => {
       dismissCapture();
       setSelectedIds(ids);
+      setSelecting(true);
     },
     [dismissCapture],
   );
-  const selecting = selectedIds !== null;
   const selectionMorph = useSharedValue(0);
   useEffect(() => {
     selectionMorph.set(
@@ -215,17 +216,21 @@ export default function Home() {
       }),
     );
   }, [reducedMotion, selecting, selectionMorph]);
-  const selectedSet = useMemo(() => new Set(selectedIds || []), [selectedIds]);
-  const toggleCard = useCallback((id: string) => {
-    haptic.tick();
-    setSelectedIds((current) => (current === null ? current : toggleSelection(current, id)));
-  }, []);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const toggleCard = useCallback(
+    (id: string) => {
+      if (!selecting) return;
+      haptic.tick();
+      setSelectedIds((current) => toggleSelection(current, id));
+    },
+    [selecting],
+  );
 
   useEffect(() => {
     if (!selecting || deleteIds) return;
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSelectedIds(null);
+      setSelecting(false);
 
       return true;
     });
@@ -245,8 +250,8 @@ export default function Home() {
   }, [context, liftedId]);
   const hiddenId = contextReady ? context?.id : undefined;
   const listExtraData = useMemo(
-    () => ({ layout, hiddenId, selectedIds }),
-    [layout, hiddenId, selectedIds],
+    () => ({ layout, hiddenId, selectedIds, selecting }),
+    [layout, hiddenId, selectedIds, selecting],
   );
   const contextItem = context ? data.items.find((item) => item.id === context.id) : undefined;
   const openCapture = (kind = filter) => {
@@ -388,44 +393,40 @@ export default function Home() {
     };
   });
 
+  const selectionHeight = 56;
+  const selectionBottom = insets.bottom + 12;
+  const shapeHeight = captureHeight + 4;
+  const floatingShapeY = shapeHeight / 2 - 4 - selectionBottom - selectionHeight / 2;
+  const selectionOffset = useDerivedValue(() => {
+    const keyboardOffset = keyboard.height.get() + insets.bottom * keyboard.progress.get();
+
+    return interpolate(
+      selectionMorph.get(),
+      [0, 1],
+      [frame.get().translateY - floatingShapeY, keyboardOffset],
+    );
+  });
+
   const selectionShapeStyle = useAnimatedStyle(() => {
     const progress = selectionMorph.get();
     const targetWidth = Math.min(520, width - 32);
-    const targetHeight = 56;
-    const baseHeight = captureHeight + 4;
-    const targetY = captureHeight / 2 - insets.bottom - 12 - targetHeight / 2 - 2;
 
     return {
       opacity: interpolate(progress, [0, 1], [captureVisibility.get(), 1]),
       borderRadius: interpolate(progress, [0, 1], [0, 32]),
       borderTopWidth: interpolate(progress, [0, 1], [0.5, 0]),
       transform: [
-        {
-          translateY:
-            frame.get().translateY * (1 - progress) +
-            (targetY + keyboard.height.get() + insets.bottom * keyboard.progress.get()) * progress,
-        },
+        { translateY: floatingShapeY + selectionOffset.get() },
         { scaleX: interpolate(progress, [0, 1], [(width + 4) / width, targetWidth / width]) },
-        { scaleY: interpolate(progress, [0, 1], [1, targetHeight / baseHeight]) },
+        { scaleY: interpolate(progress, [0, 1], [1, selectionHeight / shapeHeight]) },
       ],
     };
   });
 
-  const selectionBarStyle = useAnimatedStyle(() => {
-    const progress = selectionMorph.get();
-    const targetY = captureHeight / 2 - insets.bottom - 12 - 28;
-
-    return {
-      opacity: interpolate(progress, [0, 0.2], [0, 1]),
-      transform: [
-        {
-          translateY:
-            -targetY * (1 - progress) +
-            (keyboard.height.get() + insets.bottom * keyboard.progress.get()) * progress,
-        },
-      ],
-    };
-  });
+  const selectionBarStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(selectionMorph.get(), [0.25, 0.7], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: selectionOffset.get() }],
+  }));
   const captureProps = useAnimatedProps<ViewProps>(() => {
     const hidden = selecting || (captureHidden.get() && !capturePinned.get());
 
@@ -589,7 +590,7 @@ export default function Home() {
                 label={selecting ? 'Cancel selection' : 'Select multiple finds'}
                 icon={selecting ? X : CheckSquare}
                 active={selecting}
-                onPress={() => (selecting ? setSelectedIds(null) : startSelection())}
+                onPress={() => (selecting ? setSelecting(false) : startSelection())}
               />
               <IconButton
                 label="Browse folders"
@@ -1007,7 +1008,7 @@ export default function Home() {
             left: 0,
             right: 0,
             bottom: -4,
-            height: captureHeight + 4,
+            height: shapeHeight,
             zIndex: 5,
             backgroundColor: colors.paper,
             borderTopColor: colors.line,
@@ -1221,7 +1222,7 @@ export default function Home() {
             position: 'absolute',
             left: 0,
             right: 0,
-            bottom: insets.bottom + 12,
+            bottom: selectionBottom,
             alignItems: 'center',
             paddingHorizontal: 16,
             zIndex: 10,
@@ -1229,72 +1230,70 @@ export default function Home() {
           selectionBarStyle,
         ]}
       >
-        {selectedIds !== null && (
-          <View
-            style={{
-              width: '100%',
-              maxWidth: 520,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              padding: 6,
-              borderRadius: 32,
-              backgroundColor: 'transparent',
-            }}
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 520,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            padding: 6,
+            borderRadius: 32,
+            backgroundColor: 'transparent',
+          }}
+        >
+          <IconButton label="Cancel selection" icon={X} onPress={() => setSelecting(false)} />
+          <Text
+            allowFontScaling={false}
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={{ ...type.small, color: colors.ink, flex: 1 }}
           >
-            <IconButton label="Cancel selection" icon={X} onPress={() => setSelectedIds(null)} />
-            <Text
-              allowFontScaling={false}
-              accessibilityLiveRegion="polite"
-              numberOfLines={1}
-              style={{ ...type.small, color: colors.ink, flex: 1 }}
-            >
-              {selectedIds.length} selected
+            {selectedIds.length} selected
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Toggle selection of all visible finds"
+            disabled={!items.length}
+            onPress={() =>
+              setSelectedIds((current) =>
+                toggleVisibleSelection(
+                  current,
+                  items.map((item) => item.id),
+                ),
+              )
+            }
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}
+          >
+            <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
+              {items.length && items.every((item) => selectedSet.has(item.id))
+                ? 'Deselect all'
+                : 'Select all'}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Toggle selection of all visible finds"
-              disabled={!items.length}
-              onPress={() =>
-                setSelectedIds((current) =>
-                  toggleVisibleSelection(
-                    current || [],
-                    items.map((item) => item.id),
-                  ),
-                )
-              }
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}
-            >
-              <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                {items.length && items.every((item) => selectedSet.has(item.id))
-                  ? 'Deselect all'
-                  : 'Select all'}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Delete ${selectedIds.length} selected finds`}
-              accessibilityState={{ disabled: !selectedIds.length }}
-              disabled={!selectedIds.length}
-              onPress={() => setDeleteIds(selectedIds)}
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: selectedIds.length ? colors.danger : colors.soft,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <Trash2
-                size={20}
-                color={selectedIds.length ? colors.paper : colors.muted}
-                strokeWidth={1.8}
-              />
-            </Pressable>
-          </View>
-        )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${selectedIds.length} selected finds`}
+            accessibilityState={{ disabled: !selectedIds.length }}
+            disabled={!selectedIds.length}
+            onPress={() => setDeleteIds(selectedIds)}
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: selectedIds.length ? colors.danger : colors.soft,
+              opacity: pressed ? 0.75 : 1,
+            })}
+          >
+            <Trash2
+              size={20}
+              color={selectedIds.length ? colors.paper : colors.muted}
+              strokeWidth={1.8}
+            />
+          </Pressable>
+        </View>
       </Animated.View>
 
       {deleteIds && (
@@ -1306,7 +1305,7 @@ export default function Home() {
           onDismiss={() => setDeleteIds(null)}
           onConfirm={async () => {
             await state.remove(deleteIds, prepareTransition);
-            setSelectedIds(null);
+            setSelecting(false);
             state.setNotice(
               `Deleted ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}`,
             );
