@@ -13,6 +13,7 @@ import { useCollection } from '../state/collection';
 export interface AiEditorLightProps {
   active: boolean;
   working: boolean;
+  compact?: boolean;
 }
 
 const ribbon = {
@@ -24,7 +25,11 @@ const ribbon = {
   },
 };
 
-export const AiEditorLight = memo(function AiEditorLight({ active, working }: AiEditorLightProps) {
+export const AiEditorLight = memo(function AiEditorLight({
+  active,
+  working,
+  compact = false,
+}: AiEditorLightProps) {
   const { dark, colors } = useCollection();
   const id = useId().replace(/:/g, '');
   const reduced = useReducedMotion();
@@ -62,9 +67,9 @@ export const AiEditorLight = memo(function AiEditorLight({ active, working }: Ai
           style={{
             position: 'absolute',
             left: `${index * 28 - 30}%`,
-            bottom: -52,
+            bottom: compact ? -12 : -52,
             width: '110%',
-            height: 260,
+            height: compact ? 72 : 260,
             animationName: reduced ? undefined : ribbon,
             animationDuration: 11000 + index * 1300,
             animationDelay: -index * 3100,

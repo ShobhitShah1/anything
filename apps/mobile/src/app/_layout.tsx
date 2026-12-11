@@ -237,6 +237,7 @@ function Routes() {
           headerStyle: { backgroundColor: colors.canvas },
           headerTintColor: colors.ink,
           headerShadowVisible: false,
+          statusBarStyle: dark ? 'light' : 'dark',
           headerTitleStyle: { fontSize: 18, fontWeight: '500' },
           headerBackButtonDisplayMode: 'minimal',
           animation: reduced ? 'fade' : 'default',
@@ -247,8 +248,12 @@ function Routes() {
           name="capture"
           options={{
             title: 'New find',
-            presentation: 'fullScreenModal',
-            animation: reduced ? 'fade' : 'slide_from_bottom',
+            // Keep the opaque editor's underlying screen mounted during the Android reveal.
+            presentation: Platform.OS === 'android' ? 'transparentModal' : 'fullScreenModal',
+            animation: reduced ? 'fade' : Platform.OS === 'android' ? 'none' : 'slide_from_bottom',
+            ...(Platform.OS === 'android' && !reduced
+              ? { headerShown: false, contentStyle: { backgroundColor: 'transparent' } }
+              : {}),
             gestureDirection: 'vertical',
           }}
         />

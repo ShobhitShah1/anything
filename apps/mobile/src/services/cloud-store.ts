@@ -13,6 +13,16 @@ import {
 const FIRESTORE_POLL_MS = 30_000;
 const FIRESTORE_TIMEOUT_MS = 15_000;
 
+export class CloudSyncError extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, status: number, code = '') {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function tokenFor(uid: string, forceRefresh = false): Promise<string> {
   const user = auth?.currentUser;
 
@@ -46,11 +56,12 @@ async function firestoreFetch(
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    const code = typeof body?.error?.status === 'string' ? body.error.status : '';
     const message =
       (body && typeof body.error?.message === 'string' && body.error.message) ||
       `Cloud sync returned HTTP ${response.status}.`;
 
-    throw new Error(message);
+    throw new CloudSyncError(message, response.status, code);
   }
 
   return response;

@@ -1,10 +1,30 @@
 import { BlurTargetView } from 'expo-blur';
 import { useScrollHeader } from './use-scroll-header';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { NavigationBar } from 'expo-navigation-bar';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Stack, router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import {
+  KeyboardAwareScrollView,
+  KeyboardController,
+  KeyboardStickyView,
+} from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -17,8 +37,6 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
-  Pencil,
-  Tags,
   Hash,
   Plus,
   X,
@@ -26,7 +44,7 @@ import {
 } from 'lucide-react-native';
 import { useCollection } from '../state/collection';
 import { haptic } from '../utils/haptics';
-import { Field, IconButton } from './ui';
+import { Field, HeaderBackTitle, IconButton } from './ui';
 import { FilterChips } from './filter-chips';
 import { ImageCarousel } from './image-carousel';
 import { draftItem, type DraftKind } from '../utils/draft';
@@ -43,7 +61,7 @@ import { hasSupportedCodeExtension, languageFromPath } from '../utils/code-forma
 import { normalizeUrl } from '../shared/utils/fetchPreview';
 import { getFolderAppKey } from '../shared/utils/storage';
 import { noteAdTransition } from '../services/ads';
-import { CollectionAd } from './collection-ad';
+import { CaptureAi, captureActionsStyle } from './capture-ai';
 import {
   readLocalCredential,
   saveLocalCredential,
@@ -87,16 +105,88 @@ export function CaptureEditor() {
     folder?: string;
     kind?: string;
   }>();
-  const close = () => router.back();
+  const navigation = useNavigation();
+  const reducedMotion = useReducedMotion();
+  const androidSlide = Platform.OS === 'android' && !reducedMotion;
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const slide = useSharedValue(androidSlide ? 1 : 0);
+  const slideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: slide.get() * (height + insets.top + insets.bottom) }],
+  }));
+  const hasEntered = useRef(false);
+  useLayoutEffect(() => {
+    if (androidSlide && !hasEntered.current) {
+      hasEntered.current = true;
+      slide.set(withTiming(0, { duration: 280, easing: Easing.bezier(0.2, 0.75, 0.3, 1) }));
+    }
+  }, [androidSlide, slide]);
+
+  const [allowRemove, setAllowRemove] = useState(false);
+  const unmounted = useRef(false);
+  useEffect(() => {
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
+  const dismissKeyboard = useCallback(async () => {
+    if (!KeyboardController.isVisible()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      KeyboardController.dismiss().finally(() => {
+        if (timer) clearTimeout(timer);
+      }),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 350);
+      }),
+    ]);
+  }, []);
+
+  const leaving = useRef(false);
+  const dispatched = useRef(false);
+  usePreventRemove(androidSlide && !allowRemove, ({ repeat }) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    const leave = () => {
+      if (dispatched.current || unmounted.current) return;
+      dispatched.current = true;
+      setAllowRemove(true);
+      repeat();
+    };
+    const animateClose = async () => {
+      await dismissKeyboard();
+      if (unmounted.current) return;
+      slide.set(
+        withTiming(1, { duration: 235, easing: Easing.bezier(0.4, 0, 0.8, 0.55) }, () => {
+          scheduleOnRN(leave);
+        }),
+      );
+    };
+
+    void animateClose();
+  });
+
+  const closing = useRef(false);
+  const close = useCallback(async () => {
+    if (closing.current || leaving.current) return;
+    closing.current = true;
+    await dismissKeyboard();
+    if (unmounted.current) return;
+    if (navigation.isFocused()) router.back();
+    else closing.current = false;
+  }, [dismissKeyboard, navigation]);
   const state = useCollection();
-  const { data, colors, dark } = state;
+  const { data, colors } = state;
   const existing = data.items.find((item) => item.id === id);
+  const screenTitle = existing ? 'Edit find' : 'Keep something';
   const {
     targetRef,
-    topInset,
+    topInset: nativeTopInset,
     onScroll,
     options: headerOptions,
-  } = useScrollHeader(existing ? 'Edit find' : 'Keep something');
+  } = useScrollHeader(screenTitle);
+  const topInset = androidSlide ? insets.top + 56 : nativeTopInset;
   const initialKind: DraftKind = existing
     ? existing.attachments?.length
       ? 'auto'
@@ -216,7 +306,7 @@ export function CaptureEditor() {
       active = false;
     };
   }, [existing?.id, existing?.type, setError]);
-  const insets = useSafeAreaInsets();
+  const saveBarHeight = 58 + insets.bottom;
   const [imageViewportWidth, setImageViewportWidth] = useState(0);
   const wordCount = text.trim() ? text.trim().split(/\s+/u).length : 0;
   const hasInput =
@@ -237,6 +327,12 @@ export function CaptureEditor() {
           .map((part) => part[0].toUpperCase() + part.slice(1))
           .join(' ')
     : '';
+  const editorStatus =
+    detectedLabel && detectedLabel !== 'Note' && !existing
+      ? `Detected ${detectedLabel}`
+      : ['auto', 'note', 'checklist', 'markdown'].includes(kind) && wordCount > 0
+        ? `${wordCount} ${wordCount === 1 ? 'word' : 'words'}`
+        : '';
   const renderKind: DraftKind =
     kind !== 'auto'
       ? kind
@@ -253,6 +349,7 @@ export function CaptureEditor() {
   const suggestedTags = detectedInfo
     ? suggestClipboardTags(text).filter((tag) => !tags.includes(tag) && tag !== tagDraft.trim())
     : [];
+  const showAi = !existing && ['auto', 'note', 'checklist', 'markdown'].includes(kind);
 
   useEffect(() => {
     if (!folderId && !existing && detectedInfo) {
@@ -379,7 +476,7 @@ export function CaptureEditor() {
     };
   };
   const submit = async () => {
-    if (busy) return;
+    if (busy || leaving.current) return;
     setBusy(true);
     setError('');
     try {
@@ -491,7 +588,7 @@ export function CaptureEditor() {
       if (!existing && items.length === 1) {
         router.replace({ pathname: '/item/[id]', params: { id: items[0].id } });
       } else {
-        close();
+        await close();
       }
       noteAdTransition();
     } catch (error) {
@@ -503,34 +600,81 @@ export function CaptureEditor() {
     }
   };
 
-  return (
+  const editorActions = (
+    <>
+      {editorStatus ? (
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={{ ...type.caption, color: colors.muted, flexShrink: 1 }}
+        >
+          {editorStatus}
+        </Text>
+      ) : null}
+      {renderKind === 'markdown' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={markdownPreview ? 'Edit Markdown' : 'Preview Markdown'}
+          onPress={() => setMarkdownPreview((value) => !value)}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text allowFontScaling={false} style={{ ...type.small, color: colors.accent }}>
+            {markdownPreview ? 'Edit' : 'Preview'}
+          </Text>
+        </Pressable>
+      )}
+      {kind !== 'image' && (
+        <IconButton
+          label="Paste clipboard"
+          icon={ClipboardIcon}
+          disabled={busy}
+          onPress={() => {
+            void Clipboard.getStringAsync()
+              .then((value) => (kind === 'code' ? changeCode(value) : setText(value)))
+              .catch((error) => setError(error.message));
+          }}
+        />
+      )}
+      {kind !== 'code' && (
+        <IconButton
+          label="Choose a photo"
+          icon={ImagePlus}
+          disabled={busy}
+          onPress={() => void pickImage()}
+        />
+      )}
+    </>
+  );
+
+  const backButton = <HeaderBackTitle title={screenTitle} onBack={() => void close()} />;
+  const pinButton = (
+    <IconButton
+      label={pinned ? 'Unpin save' : 'Pin save'}
+      icon={Pin}
+      active={pinned}
+      onPress={() => setPinned((value) => !value)}
+    />
+  );
+  const editor = (
     <BlurTargetView ref={targetRef} style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <Stack.Screen
-        options={{
-          ...headerOptions,
-          title: existing ? 'Edit find' : 'Keep something',
-          headerRight: () => (
-            <IconButton
-              label={pinned ? 'Unpin save' : 'Pin save'}
-              icon={Pin}
-              active={pinned}
-              onPress={() => setPinned((value) => !value)}
-            />
-          ),
-        }}
-      />
+      {!androidSlide && (
+        <Stack.Screen
+          options={{ ...headerOptions, headerLeft: () => backButton, headerRight: () => pinButton }}
+        />
+      )}
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="never"
         onScroll={onScroll}
         scrollEventThrottle={16}
         scrollIndicatorInsets={{ top: topInset }}
         keyboardShouldPersistTaps="handled"
-        bottomOffset={100}
+        style={{ flex: 1, marginBottom: saveBarHeight }}
+        bottomOffset={78}
         contentContainerStyle={{
           paddingHorizontal: space.lg,
           paddingTop: topInset + 4,
-          gap: 12,
-          paddingBottom: insets.bottom + 96,
+          gap: 16,
+          paddingBottom: space.lg,
           maxWidth: 720,
           width: '100%',
           alignSelf: 'center',
@@ -549,37 +693,28 @@ export function CaptureEditor() {
         )}
         <View
           style={{
-            borderRadius: 24,
-            backgroundColor: colors.paper,
-            borderWidth: 0.5,
-            borderColor: colors.line,
-            overflow: 'hidden',
+            paddingBottom: 2,
+            borderBottomWidth: 0.5,
+            borderBottomColor: colors.line,
           }}
         >
-          {detectedInfo && !existing && (
-            <View
-              style={{
-                minHeight: 42,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingHorizontal: 18,
-                borderBottomWidth: 0.5,
-                borderBottomColor: colors.line,
-              }}
-            >
-              <Sparkles size={14} color={colors.accent} strokeWidth={1.7} />
-              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                DETECTED AS
-              </Text>
-              <Text
-                allowFontScaling={false}
-                style={{ ...type.small, color: colors.ink, fontWeight: '600' }}
-              >
-                {detectedLabel}
-              </Text>
-            </View>
-          )}
+          <Field
+            accessibilityLabel="Title (optional)"
+            placeholder={kind === 'code' ? 'Code title' : 'Title'}
+            value={title}
+            onChangeText={setTitle}
+            editable={!busy}
+            maxLength={200}
+            style={{
+              ...type.title,
+              fontWeight: '700',
+              backgroundColor: 'transparent',
+              paddingHorizontal: 0,
+              paddingTop: 5,
+              paddingBottom: 3,
+              includeFontPadding: false,
+            }}
+          />
           {kind === 'auto' && images.length > 0 && (
             <View
               onLayout={({ nativeEvent }) => setImageViewportWidth(nativeEvent.layout.width)}
@@ -593,7 +728,7 @@ export function CaptureEditor() {
             </View>
           )}
           {kind === 'auto' && renderKind === 'code' ? (
-            <View style={{ padding: 16, gap: 8 }}>
+            <View style={{ paddingVertical: 8, gap: 8 }}>
               <Field
                 accessibilityLabel="Detected code content"
                 placeholder="Write or paste code…"
@@ -611,8 +746,8 @@ export function CaptureEditor() {
                   lineHeight: 23,
                   color: colors.ink,
                   backgroundColor: colors.canvas,
-                  padding: 14,
-                  borderRadius: 12,
+                  paddingHorizontal: 0,
+                  paddingVertical: 10,
                 }}
               />
               <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
@@ -634,16 +769,13 @@ export function CaptureEditor() {
                 />
               )}
               {!images.length && (
-                <Text
-                  allowFontScaling={false}
-                  style={{ ...type.small, color: colors.muted, padding: 10 }}
-                >
+                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
                   Choose one or more images to keep.
                 </Text>
               )}
             </View>
           ) : renderKind === 'markdown' && markdownPreview ? (
-            <View style={{ minHeight: 190, padding: 18 }}>
+            <View style={{ minHeight: 166, paddingVertical: 10 }}>
               {text.trim() ? (
                 <MarkdownContent text={text} />
               ) : (
@@ -653,7 +785,7 @@ export function CaptureEditor() {
               )}
             </View>
           ) : kind === 'checklist' ? (
-            <View style={{ padding: 18, gap: 8 }}>
+            <View style={{ paddingVertical: 8, gap: 8 }}>
               {text.split('\n').map((line, index, lines) => (
                 <View
                   key={index}
@@ -723,7 +855,7 @@ export function CaptureEditor() {
               </Pressable>
             </View>
           ) : kind === 'code' ? (
-            <View style={{ padding: 16, gap: 4 }}>
+            <View style={{ paddingVertical: 8, gap: 4 }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -865,8 +997,8 @@ export function CaptureEditor() {
                   lineHeight: 23,
                   color: colors.ink,
                   backgroundColor: colors.canvas,
-                  padding: 14,
-                  borderRadius: 12,
+                  paddingHorizontal: 0,
+                  paddingVertical: 10,
                 }}
               />
               <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
@@ -875,7 +1007,7 @@ export function CaptureEditor() {
               </Text>
             </View>
           ) : kind === 'credential' ? (
-            <View style={{ gap: 8, paddingHorizontal: 18, paddingVertical: 14 }}>
+            <View style={{ gap: 8, paddingVertical: 14 }}>
               <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
                 LOCAL ONLY · NEVER SYNCED OR SENT TO AI
               </Text>
@@ -991,106 +1123,33 @@ export function CaptureEditor() {
               }
               autoCorrect={!['link', 'image', 'code', 'secret'].includes(renderKind)}
               style={{
-                minHeight: renderKind === 'secret' ? 76 : 190,
+                minHeight: renderKind === 'secret' ? 76 : 112,
                 fontFamily: renderKind === 'code' ? fonts.mono : undefined,
-                fontSize: renderKind === 'code' ? 14 : 18,
-                lineHeight: renderKind === 'code' ? 23 : 28,
+                fontSize: renderKind === 'code' ? 14 : 16,
+                lineHeight: renderKind === 'code' ? 23 : 25,
                 textAlignVertical: 'top',
                 backgroundColor: renderKind === 'code' ? colors.canvas : 'transparent',
-                padding: 18,
+                paddingHorizontal: 0,
+                paddingVertical: 10,
               }}
             />
           )}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 20,
-              paddingHorizontal: 18,
-              borderTopWidth: 0.5,
-              borderTopColor: colors.line,
-            }}
-          >
-            {(kind === 'auto' || ['note', 'checklist', 'markdown'].includes(kind)) && (
-              <Text
-                allowFontScaling={false}
-                style={{ ...type.caption, color: colors.muted, marginRight: 'auto' }}
-              >
-                {wordCount} {wordCount === 1 ? 'word' : 'words'}
-              </Text>
-            )}
-            {renderKind === 'markdown' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={markdownPreview ? 'Edit Markdown' : 'Preview Markdown'}
-                onPress={() => setMarkdownPreview((value) => !value)}
-                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7 }}
-              >
-                {markdownPreview ? (
-                  <Pencil size={15} color={colors.muted} strokeWidth={1.6} />
-                ) : (
-                  <Eye size={16} color={colors.muted} strokeWidth={1.6} />
-                )}
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                  {markdownPreview ? 'Edit' : 'Preview'}
-                </Text>
-              </Pressable>
-            )}
-            {kind !== 'image' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Paste clipboard"
-                disabled={busy}
-                onPress={() => {
-                  void Clipboard.getStringAsync()
-                    .then((value) => (kind === 'code' ? changeCode(value) : setText(value)))
-                    .catch((error) => setError(error.message));
-                }}
-                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7 }}
-              >
-                <ClipboardIcon size={16} color={colors.muted} strokeWidth={1.6} />
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                  Paste
-                </Text>
-              </Pressable>
-            )}
-            {kind !== 'code' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Choose a photo"
-                disabled={busy}
-                onPress={() => void pickImage()}
-                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7 }}
-              >
-                <ImagePlus size={17} color={colors.muted} strokeWidth={1.6} />
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                  {images.length ? 'Add photos' : 'Photo'}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
-        <View style={{ gap: 6 }}>
-          <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-            TITLE
-          </Text>
-          <Field
-            accessibilityLabel="Title"
-            placeholder={kind === 'code' ? 'Code title (optional)' : 'Add a title (optional)'}
-            value={title}
-            onChangeText={setTitle}
-            editable={!busy}
-            maxLength={200}
-            style={{
-              fontFamily: fonts.editorial,
-              fontSize: 23,
-              lineHeight: 30,
-              letterSpacing: -0.4,
-              backgroundColor: 'transparent',
-              paddingHorizontal: 0,
-              paddingVertical: 6,
-            }}
-          />
+          {showAi ? (
+            <CaptureAi
+              key={state.user?.uid}
+              disabled={busy || renderKind === 'secret'}
+              actions={editorActions}
+              onInsert={(draft) => {
+                if (kind === 'auto' && !text.trim() && !images.length) {
+                  setKind('markdown');
+                  setMarkdownPreview(true);
+                } else if (kind === 'markdown') setMarkdownPreview(true);
+                setText((current) => (current.trim() ? `${current}\n\n${draft}` : draft));
+              }}
+            />
+          ) : (
+            <View style={captureActionsStyle}>{editorActions}</View>
+          )}
         </View>
         {kind === 'image' && images.length > 0 && (
           <View style={{ gap: 6 }}>
@@ -1144,8 +1203,8 @@ export function CaptureEditor() {
             />
           </View>
         )}
-        <View style={{ borderTopWidth: 0.5, borderTopColor: colors.line, paddingTop: 16, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <FolderDestination
               folders={data.folders}
               items={data.items}
@@ -1174,11 +1233,6 @@ export function CaptureEditor() {
                 TAGS
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Tags
-                  size={15}
-                  color={tagCount || details ? colors.accent : colors.muted}
-                  strokeWidth={1.6}
-                />
                 <Text
                   allowFontScaling={false}
                   numberOfLines={1}
@@ -1207,11 +1261,6 @@ export function CaptureEditor() {
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: 8,
-                padding: 10,
-                borderRadius: radius.card,
-                borderWidth: 0.5,
-                borderColor: colors.line,
-                backgroundColor: colors.paper,
               }}
             >
               {tags.map((tag, index) => (
@@ -1312,11 +1361,6 @@ export function CaptureEditor() {
             </View>
           )}
         </View>
-        {state.showAds && (
-          <View style={{ paddingTop: 4 }}>
-            <CollectionAd colors={colors} compact flush />
-          </View>
-        )}
       </KeyboardAwareScrollView>
       <KeyboardStickyView
         offset={{ opened: insets.bottom }}
@@ -1330,7 +1374,6 @@ export function CaptureEditor() {
           borderTopColor: colors.line,
         }}
       >
-        <NavigationBar style={dark || Boolean(text.trim()) ? 'light' : 'dark'} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={existing ? 'Save changes' : 'Save to Anything'}
@@ -1341,7 +1384,7 @@ export function CaptureEditor() {
           disabled={!hasInput || busy}
           onPress={() => void submit()}
           style={{
-            minHeight: 58 + insets.bottom,
+            minHeight: saveBarHeight,
             padding: 16,
             paddingBottom: 16 + insets.bottom,
             flexDirection: 'row',
@@ -1368,7 +1411,34 @@ export function CaptureEditor() {
           </Text>
         </Pressable>
       </KeyboardStickyView>
+      {androidSlide && (
+        // The Android header moves with the scene so it cannot outlive the editor during dismissal.
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topInset,
+            paddingTop: insets.top,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          {headerOptions.headerBackground?.()}
+          {backButton}
+          {pinButton}
+        </View>
+      )}
       <FeedbackHost placement="bottom" />
     </BlurTargetView>
+  );
+
+  return androidSlide ? (
+    <Animated.View style={[{ flex: 1 }, slideStyle]}>{editor}</Animated.View>
+  ) : (
+    editor
   );
 }

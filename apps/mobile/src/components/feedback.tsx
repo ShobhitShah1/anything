@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCollection } from '../state/collection';
+import { visibleErrorMessage } from '../utils/user-error';
 
 export function Feedback({
   message,
@@ -22,6 +23,10 @@ export function Feedback({
   onDismiss?: () => void;
 }) {
   const { colors } = useCollection();
+  const visible = error ? visibleErrorMessage(message) : message;
+
+  if (!visible) return null;
+
   const Icon = error ? CircleAlert : CircleCheck;
   const tint = error ? colors.danger : colors.accent;
 
@@ -51,7 +56,7 @@ export function Feedback({
         selectable
         style={{ flex: 1, color: colors.ink, fontSize: 13, lineHeight: 19, paddingVertical: 8 }}
       >
-        {message}
+        {visible}
       </Text>
       {onDismiss && (
         <Pressable
@@ -77,8 +82,9 @@ export function FeedbackHost({ placement = 'top' }: { placement?: 'top' | 'botto
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const message = error || notice;
-  const isError = !!error;
+  const visibleError = visibleErrorMessage(error);
+  const message = visibleError || notice;
+  const isError = !!visibleError;
 
   useEffect(() => {
     if (!message) return;
@@ -98,7 +104,7 @@ export function FeedbackHost({ placement = 'top' }: { placement?: 'top' | 'botto
 
   return message ? (
     <Animated.View
-      key={`${!!error}:${message}`}
+      key={`${isError}:${message}`}
       entering={
         reduced
           ? FadeIn.duration(120)
@@ -119,7 +125,7 @@ export function FeedbackHost({ placement = 'top' }: { placement?: 'top' | 'botto
     >
       <Feedback
         message={message}
-        error={!!error}
+        error={isError}
         onDismiss={() => {
           setError('');
           setNotice('');

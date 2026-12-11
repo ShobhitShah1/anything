@@ -16,7 +16,15 @@ import { useCollection } from '../state/collection';
 import { haptic } from '../utils/haptics';
 import { fonts, radius } from '../theme';
 
-export function HeaderBackTitle({ title, titleStyle }: { title: string; titleStyle?: TextStyle }) {
+export function HeaderBackTitle({
+  title,
+  titleStyle,
+  onBack,
+}: {
+  title: string;
+  titleStyle?: TextStyle;
+  onBack?: () => void;
+}) {
   const { colors } = useCollection();
 
   return (
@@ -24,7 +32,7 @@ export function HeaderBackTitle({ title, titleStyle }: { title: string; titleSty
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back"
-        onPress={() => router.back()}
+        onPress={onBack ?? (() => router.back())}
         hitSlop={{ left: 10, right: 10 }}
         style={{ width: 24, height: 44, alignItems: 'center', justifyContent: 'center' }}
       >

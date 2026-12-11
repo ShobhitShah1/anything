@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type SetStateAction,
 } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -26,6 +27,7 @@ import { GUEST_ITEM_LIMIT, guestLimitReached, GuestLimitError } from '../utils/g
 import { deleteLocalCredential } from '../utils/local-credentials';
 import { canShowAds } from '../utils/ad-eligibility';
 import { DEFAULT_FOLDERS, getFolderMeta } from '../shared/utils/storage';
+import { isHiddenServiceError, visibleErrorMessage } from '../utils/user-error';
 
 import {
   emptyCollection as empty,
@@ -66,7 +68,14 @@ function useCollectionState(shareOnly: boolean) {
   );
   const data = snapshot ?? empty;
   const ready = snapshot !== null;
-  const [error, setError] = useState('');
+  const [error, setErrorState] = useState('');
+  const setError = useCallback((next: SetStateAction<string>) => {
+    setErrorState((current) => {
+      const resolved = typeof next === 'function' ? next(current) : next;
+
+      return visibleErrorMessage(resolved);
+    });
+  }, []);
   const [notice, setNotice] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!auth);
@@ -120,7 +129,7 @@ function useCollectionState(shareOnly: boolean) {
 
       return task;
     },
-    [],
+    [setError],
   );
   const reload = useCallback(async () => {
     const task = writes.current
@@ -145,7 +154,7 @@ function useCollectionState(shareOnly: boolean) {
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not read this collection.');
     }
-  }, []);
+  }, [setError]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate device storage before exposing the collection.
@@ -169,7 +178,7 @@ function useCollectionState(shareOnly: boolean) {
             },
           )
         : undefined,
-    [setMembership],
+    [setError, setMembership],
   );
   useEffect(() => {
     if (shareOnly || !ready || !enabled) {
@@ -207,12 +216,14 @@ function useCollectionState(shareOnly: boolean) {
         status: (status, error) => {
           if (!disposed) {
             setStatus(status);
-            if (error)
-              setError(
-                error instanceof Error
-                  ? error.message
-                  : 'Cloud sync failed. Check the database and rules, then retry.',
+            if (error && !isHiddenServiceError(error)) {
+              const message = visibleErrorMessage(
+                error,
+                'Cloud sync failed. Check the database and rules, then retry.',
               );
+
+              if (message) setError(message);
+            }
           }
         },
       });
@@ -228,7 +239,7 @@ function useCollectionState(shareOnly: boolean) {
       controller?.stop();
       sync.current = null;
     };
-  }, [shareOnly, ready, uid, enabled, attempt, commit]);
+  }, [shareOnly, ready, uid, enabled, attempt, commit, setError]);
 
   const previewQueue = useRef<{ item: SavedItem; forceFresh: boolean }[]>([]);
   const previewWorkers = useRef(0);
@@ -274,7 +285,7 @@ function useCollectionState(shareOnly: boolean) {
       void work();
       void work();
     },
-    [commit],
+    [commit, setError],
   );
   const capture = useCallback(
     async (text: string, linksOnly = false, folderId?: string, quiet = false) => {

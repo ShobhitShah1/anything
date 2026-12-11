@@ -6,7 +6,22 @@ import { startCollectionSync, type CloudEntry } from '../utils/cloudSync';
 
 function accountError(error: unknown): string {
   const code = (error as { code?: string })?.code;
-  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '';
+  const message = error instanceof Error ? error.message : '';
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === 'resource-exhausted' ||
+    code === 'auth/too-many-requests' ||
+    code === 'auth/quota-exceeded' ||
+    code === 'deadline-exceeded' ||
+    code === 'aborted' ||
+    code === 'internal' ||
+    code === 'unavailable' ||
+    /quota|resource[_ -]?exhausted|rate[_ -]?limit|too[_ -]?many[_ -]?(?:requests|attempts)|limit exceeded|service unavailable/i.test(
+      message,
+    )
+  )
+    return '';
   if (code === 'auth/popup-blocked')
     return 'Your browser blocked Google sign-in. Allow the popup and try again.';
   if (code === 'auth/unauthorized-domain')
@@ -15,9 +30,9 @@ function accountError(error: unknown): string {
     return 'Cloud access was denied. Check the Firestore rules and try again. Local saves are safe.';
   if (code === 'not-found' || code === 'failed-precondition')
     return 'Cloud Firestore is not ready. Create a Standard edition (default) database in this Firebase project and publish the private access rules, then retry.';
-  if (code === 'unavailable' || code === 'auth/network-request-failed')
+  if (code === 'auth/network-request-failed')
     return 'Unable to connect. Your local saves are safe; try again when online.';
-  return error instanceof Error ? error.message : 'Could not connect. Your local saves are safe.';
+  return message || 'Could not connect. Your local saves are safe.';
 }
 function savedSyncUser() {
   try {

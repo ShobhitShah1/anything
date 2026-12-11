@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { visibleErrorMessage } from './user-error.ts';
 
 const require = createRequire(import.meta.url);
 const source = ts.transpileModule(
@@ -54,6 +55,7 @@ function feedback(error = '', notice = '') {
       if (name === 'react-native-safe-area-context')
         return { useSafeAreaInsets: () => ({ top: 24 }) };
       if (name === '../state/collection') return { useCollection: () => state };
+      if (name === '../utils/user-error') return { visibleErrorMessage };
       throw new Error(`Unexpected module: ${name}`);
     },
   });
@@ -91,4 +93,14 @@ test('toast messages expire and an old timer never clears a newer error', () => 
   notice.timers[0].callback();
   assert.equal(notice.state.notice, 'New notice');
   assert.equal(feedback().view, null);
+});
+
+test('hidden service and quota errors are never rendered by FeedbackHost', () => {
+  assert.equal(feedback('Quota exceeded.').view, null);
+  assert.equal(feedback('RESOURCE_EXHAUSTED').view, null);
+
+  const withNotice = feedback('Quota exceeded.', 'Saved');
+
+  assert.equal(withNotice.view.props.children.props.message, 'Saved');
+  assert.equal(withNotice.view.props.children.props.error, false);
 });

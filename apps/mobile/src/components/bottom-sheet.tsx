@@ -8,6 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCollection } from '../state/collection';
@@ -18,6 +19,7 @@ export function BottomSheet({
   dismissable = true,
   fullHeight = false,
   keyboardAvoiding = false,
+  floating = false,
   padding,
   children,
 }: {
@@ -26,6 +28,7 @@ export function BottomSheet({
   dismissable?: boolean;
   fullHeight?: boolean;
   keyboardAvoiding?: boolean;
+  floating?: boolean;
   padding?: { left?: number; right?: number; top?: number; bottom?: number };
   children: ReactNode;
 }) {
@@ -33,7 +36,10 @@ export function BottomSheet({
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const sheetWidth = Math.min(width, 520);
+  const sheetWidth = Math.min(width - (floating ? 24 : 0), 520);
+  const bottomSpace = floating ? Math.max(insets.bottom, 12) : 0;
+  // The edge-to-edge Android modal needs the same keyboard offset as the capture bar.
+  const dockToKeyboard = floating && keyboardAvoiding && Platform.OS === 'android';
   const sheet = (
     <View
       style={[
@@ -43,6 +49,9 @@ export function BottomSheet({
           backgroundColor: colors.paper,
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
+          borderBottomLeftRadius: floating ? 28 : 0,
+          borderBottomRightRadius: floating ? 28 : 0,
+          marginBottom: bottomSpace,
           borderCurve: 'continuous',
           overflow: 'hidden',
           paddingLeft: padding?.left ?? 24,
@@ -52,19 +61,21 @@ export function BottomSheet({
         },
         fullHeight
           ? { height: Math.max(360, height - insets.top - 12) }
-          : { maxHeight: Math.max(320, height - insets.top - 24) },
+          : { maxHeight: Math.max(320, height - insets.top - 24 - bottomSpace) },
       ]}
     >
-      <View
-        style={{
-          width: 36,
-          height: 4,
-          borderRadius: 2,
-          backgroundColor: colors.line,
-          alignSelf: 'center',
-          marginBottom: 20,
-        }}
-      />
+      {!floating && (
+        <View
+          style={{
+            width: 36,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: colors.line,
+            alignSelf: 'center',
+            marginBottom: 20,
+          }}
+        />
+      )}
       {children}
     </View>
   );
@@ -96,7 +107,11 @@ export function BottomSheet({
           }}
           style={StyleSheet.absoluteFill}
         />
-        {keyboardAvoiding ? (
+        {dockToKeyboard ? (
+          <KeyboardStickyView offset={{ opened: bottomSpace }} style={{ width: '100%' }}>
+            {sheet}
+          </KeyboardStickyView>
+        ) : keyboardAvoiding ? (
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={{ width: '100%' }}
