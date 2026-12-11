@@ -1,4 +1,5 @@
 import type { SavedItem, ItemType } from '../types';
+import { markdownTitleFromContent } from './itemTitle.ts';
 import { parseSocialUrl } from './storage.ts';
 
 export interface DetectedClipboardInfo {
@@ -76,7 +77,7 @@ export function autoDetectClipboardContent(text: string): DetectedClipboardInfo 
 
   // Markdown check
   if (trimmed.startsWith('# ') || trimmed.includes('```') || trimmed.startsWith('## ')) {
-    const firstLine = trimmed.split('\n')[0].replace(/^#+\s*/, '') || 'Markdown Document';
+    const firstLine = markdownTitleFromContent(trimmed) || 'Markdown Document';
 
     return {
       type: 'markdown',
@@ -156,10 +157,12 @@ export function suggestClipboardTags(text: string): string[] {
   for (const candidate of new Set(urls)) {
     try {
       const url = candidate.replace(/[.,;]+$/, '');
-      const host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`)
-        .hostname.toLowerCase()
+      const host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname
+        .toLowerCase()
         .replace(/^www\./, '');
-      const source = Object.keys(sourceTags).find((domain) => host === domain || host.endsWith(`.${domain}`));
+      const source = Object.keys(sourceTags).find(
+        (domain) => host === domain || host.endsWith(`.${domain}`),
+      );
       if (source) tags.push(sourceTags[source]);
     } catch {
       // Ignore malformed URL candidates; suggestions are optional.

@@ -62,6 +62,7 @@ import { CardContextMenu } from '../components/card-context-menu';
 import { SaveCard, type CardAnchor } from '../components/save-card';
 import { CollectionCell, CollectionMotion } from '../components/collection-motion';
 import { itemText } from '../utils/item';
+import { markdownTitleFromContent } from '../shared/utils/itemTitle';
 import { draftItem } from '../utils/draft';
 import { autoDetectClipboardContent } from '../shared/utils/clipboard';
 import { captureScroll } from '../utils/capture-scroll';
@@ -527,11 +528,7 @@ export default function Home() {
         const item = draftItem(
           'markdown',
           text,
-          text
-            .trim()
-            .split('\n')[0]
-            .replace(/^#{1,6}\s+/, '')
-            .slice(0, 90),
+          markdownTitleFromContent(text),
           undefined,
           () => generated.id,
         );

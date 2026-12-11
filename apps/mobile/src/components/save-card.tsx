@@ -15,7 +15,13 @@ import {
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import type { SavedItem } from '../shared/types';
-import { getItemTitle, noteBodyAfterTitle } from '../shared/utils/itemTitle';
+import {
+  getItemTitle,
+  markdownTitleMatchesContent,
+  noteBodyAfterTitle,
+  parseInlineMarkdown,
+  stripMarkdownFormatting,
+} from '../shared/utils/itemTitle';
 import { imageSet, itemImage, itemText, typeLabel } from '../utils/item';
 import { cardWidths } from '../utils/card-widths';
 import { codePreviewMarkdown, languageFromPath } from '../utils/code-format';
@@ -102,9 +108,32 @@ export const SaveCard = memo(function SaveCard({
       title === codeFile?.code.split('\n', 1)[0].slice(0, 90));
   const showTitle =
     (item.type !== 'markdown' ||
-      (!!item.title.trim() && !/^#{1,6}\s/.test(item.content.trimStart()))) &&
+      (!!item.title.trim() && !markdownTitleMatchesContent(item.title, item.content))) &&
     !(item.type === 'secret' && title.trim().toLowerCase() === typeLabel(item).toLowerCase()) &&
     !generatedCodeTitle;
+  const plainTitle = item.type === 'markdown' ? stripMarkdownFormatting(title) || title : title;
+  const titleTokens = item.type === 'markdown' ? parseInlineMarkdown(title) : null;
+  const renderedTitle =
+    titleTokens && titleTokens.some((token) => token.kind !== 'text' || token.text !== title)
+      ? titleTokens.map((token, index) =>
+          token.kind === 'text' ? (
+            token.text
+          ) : (
+            <Text
+              key={index}
+              allowFontScaling={false}
+              style={{
+                fontWeight: token.kind === 'bold' ? '700' : undefined,
+                fontStyle: token.kind === 'italic' ? 'italic' : undefined,
+                textDecorationLine: token.kind === 'strike' ? 'line-through' : undefined,
+                fontFamily: token.kind === 'code' ? fonts.mono : undefined,
+              }}
+            >
+              {token.text}
+            </Text>
+          ),
+        )
+      : title;
   const note = item.type === 'note';
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
@@ -204,13 +233,13 @@ export const SaveCard = memo(function SaveCard({
                 ? item.caption || title
                 : item.type === 'x_post'
                   ? item.authorName || title
-                  : title}
+                  : renderedTitle}
             </Text>
           </View>
         )}
         {item.type === 'code' ? (
           <View style={{ gap: 8 }}>
-            {item.description && (
+            {!!item.description && (
               <Text
                 allowFontScaling={false}
                 style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}
@@ -345,8 +374,8 @@ export const SaveCard = memo(function SaveCard({
         accessibilityState={selecting ? { checked: selected } : undefined}
         accessibilityLabel={
           selecting
-            ? `Select ${title}`
-            : `Open ${title}${item.isPinned ? ', pinned' : ''}${
+            ? `Select ${plainTitle}`
+            : `Open ${plainTitle}${item.isPinned ? ', pinned' : ''}${
                 item.type === 'image' && item.additionalImages?.length
                   ? `, ${item.additionalImages.length + 1} images`
                   : ''

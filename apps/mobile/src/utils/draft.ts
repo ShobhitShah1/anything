@@ -1,6 +1,6 @@
 import type { SavedItem } from '../shared/types';
 import { normalizeUrl } from '../shared/utils/fetchPreview.ts';
-import { noteTitleFromContent } from '../shared/utils/itemTitle.ts';
+import { markdownTitleFromContent, noteTitleFromContent } from '../shared/utils/itemTitle.ts';
 export type DraftKind =
   'auto' | 'note' | 'checklist' | 'link' | 'image' | 'markdown' | 'code' | 'secret' | 'credential';
 export function draftItem(
@@ -34,7 +34,9 @@ export function draftItem(
             ? 'Image'
             : kind === 'note'
               ? noteTitleFromContent(content)
-              : content.split('\n')[0].slice(0, 90)),
+              : kind === 'markdown'
+                ? markdownTitleFromContent(content) || 'Markdown'
+                : content.split('\n')[0].slice(0, 90)),
   };
 
   if (kind === 'link') {

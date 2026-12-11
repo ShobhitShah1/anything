@@ -203,7 +203,7 @@ function LoadedCollectionAd({
             <View
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}
             >
-              {nativeAd.icon?.url && (
+              {!!nativeAd.icon?.url && (
                 <NativeAsset assetType={NativeAssetType.ICON}>
                   <Image
                     source={{ uri: nativeAd.icon.url }}
@@ -267,7 +267,7 @@ function LoadedCollectionAd({
               {nativeAd.headline}
             </Text>
           </NativeAsset>
-          {nativeAd.body && (
+          {!!nativeAd.body && (
             <NativeAsset assetType={NativeAssetType.BODY}>
               <Text
                 allowFontScaling={false}
@@ -282,7 +282,7 @@ function LoadedCollectionAd({
               </Text>
             </NativeAsset>
           )}
-          {nativeAd.callToAction && (
+          {!!nativeAd.callToAction && (
             <View style={{ paddingTop: horizontal ? 2 : 4, alignItems: 'flex-start' }}>
               <NativeAsset assetType={NativeAssetType.CALL_TO_ACTION}>
                 <View

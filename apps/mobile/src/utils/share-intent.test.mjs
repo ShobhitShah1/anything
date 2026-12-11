@@ -7,12 +7,9 @@ import { prependSaves } from './collection-data.ts';
 
 function transpileAndRun(relativePath, mocks = {}) {
   const exports = {};
-  const source = ts.transpileModule(
-    readFileSync(new URL(relativePath, import.meta.url), 'utf8'),
-    {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    },
-  ).outputText;
+  const source = ts.transpileModule(readFileSync(new URL(relativePath, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
 
   runInNewContext(source, {
     exports,
@@ -46,11 +43,13 @@ function loadShareIntentService({ fileStorage = {}, hapticCalls = [] } = {}) {
   const clipboard = transpileAndRun('../shared/utils/clipboard.ts', {
     './fetchPreview.ts': fetchPreview,
     './itemTitle': itemTitle,
+    './itemTitle.ts': itemTitle,
     './storage.ts': storage,
   });
   const quickCapture = transpileAndRun('../shared/utils/quickCapture.ts', {
     'expo-crypto': { randomUUID: () => 'qc-uuid' },
     './itemTitle': itemTitle,
+    './itemTitle.ts': itemTitle,
     './clipboard.ts': clipboard,
     './fetchPreview.ts': fetchPreview,
     './storage.ts': storage,
@@ -310,7 +309,8 @@ test('processes code snippet share as code item and returns savedId', async () =
 });
 
 test('processes single image file, saves ImageItem and returns savedId', async () => {
-  const fakeBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const fakeBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const fileStorage = {
     '/data/user/0/cache/sample.png': fakeBase64,
   };

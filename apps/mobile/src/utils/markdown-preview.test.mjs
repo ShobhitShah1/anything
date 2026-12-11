@@ -5,7 +5,14 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { cardWidths } from './card-widths.ts';
 import { imageSet, itemImage, itemText, typeLabel } from './item.ts';
-import { getItemTitle, noteBodyAfterTitle } from '../shared/utils/itemTitle.ts';
+import {
+  getItemTitle,
+  markdownTitleFromContent,
+  markdownTitleMatchesContent,
+  noteBodyAfterTitle,
+  parseInlineMarkdown,
+  stripMarkdownFormatting,
+} from '../shared/utils/itemTitle.ts';
 
 const colors = {
   ink: '#eee',
@@ -60,7 +67,14 @@ function load(component) {
       if (name === '../utils/open-link') return { openLink: async () => {} };
       if (name === '../utils/card-widths') return { cardWidths };
       if (name === '../utils/item') return { imageSet, itemImage, itemText, typeLabel };
-      if (name === '../shared/utils/itemTitle') return { getItemTitle, noteBodyAfterTitle };
+      if (name === '../shared/utils/itemTitle')
+        return {
+          getItemTitle,
+          markdownTitleMatchesContent,
+          noteBodyAfterTitle,
+          parseInlineMarkdown,
+          stripMarkdownFormatting,
+        };
       if (name === './markdown-content') return { MarkdownContent: 'MarkdownContent' };
       if (name === './collection-motion')
         return { CardFrame: 'CardFrame', MotionPosition: 'MotionPosition' };
@@ -153,4 +167,65 @@ test('previews are bounded and non-interactive while full Markdown retains readi
   assert.equal(full.props.allowFontScaling, false);
   assert.equal(typeof full.props.onLinkPress, 'function');
   assert.equal(full.props.markdownStyle.h1.fontSize, 28);
+});
+
+test('home markdown cards suppress raw ** AI titles matching opening line and format inline markdown titles', () => {
+  const { SaveCard } = load('save-card');
+  const aiContent =
+    '**AI Markdown Guide with Bold Title**\n\nHere is a **large table** comparison.';
+
+  for (const title of [
+    '**AI Markdown Guide with Bold Title**',
+    'AI Markdown Guide with Bold Title',
+  ]) {
+    const rawTree = SaveCard({
+      item: { ...item, title, content: aiContent },
+      width: 180,
+      onMenu: () => {},
+    });
+    const tree = nodes(rawTree);
+
+    assert.ok(
+      tree.some((node) => node.type === 'MarkdownContent' && node.props.text === aiContent),
+    );
+    assert.ok(
+      !tree.some((node) => node.type === 'Text' && String(node.props.children).includes('**')),
+    );
+    assert.equal(
+      tree.find((node) => typeof node.props?.accessibilityLabel === 'string')?.props
+        .accessibilityLabel,
+      'Open AI Markdown Guide with Bold Title',
+    );
+  }
+
+  const customTree = nodes(
+    SaveCard({
+      item: {
+        ...item,
+        title: 'Notes on **Expo** & `code_name`',
+        content: 'Body without matching line',
+      },
+      width: 180,
+      onMenu: () => {},
+    }),
+  );
+
+  assert.ok(
+    !customTree.some((node) => node.type === 'Text' && String(node.props.children).includes('**')),
+  );
+  assert.ok(customTree.some((node) => node.type === 'Text' && node.props.children === 'Expo'));
+  assert.ok(customTree.some((node) => node.type === 'Text' && node.props.children === 'code_name'));
+});
+
+test('markdownTitleFromContent strips markdown markers without corrupting snake_case identifiers', () => {
+  assert.equal(
+    markdownTitleFromContent(
+      '## **AI Markdown Guide** for `snake_case_var` and [Expo](https://expo.dev)',
+    ),
+    'AI Markdown Guide for snake_case_var and Expo',
+  );
+  assert.equal(
+    stripMarkdownFormatting('Use _italic_ and __strong__ with my_snake_case_id'),
+    'Use italic and strong with my_snake_case_id',
+  );
 });

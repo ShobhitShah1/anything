@@ -32,8 +32,12 @@ import {
 import { useCollection } from '../../state/collection';
 import { Action, IconButton } from '../../components/ui';
 import { imageSet, itemImage, itemText, itemUrl, linkPlatform, typeLabel } from '../../utils/item';
-import { getItemTitle } from '../../shared/utils/itemTitle';
-import { noteBodyAfterTitle } from '../../shared/utils/itemTitle';
+import {
+  getItemTitle,
+  markdownTitleMatchesContent,
+  noteBodyAfterTitle,
+  parseInlineMarkdown,
+} from '../../shared/utils/itemTitle';
 import { openLink } from '../../utils/open-link';
 import { linkifyText } from '../../utils/linkify-text';
 import { downloadImage } from '../../utils/download-image';
@@ -175,23 +179,37 @@ export default function ItemDetail() {
   const activeCodeFile = codeFiles.find((file) => file.path === activeCodePath) || codeFiles[0];
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
-  const heading =
-    item.type === 'markdown'
-      ? item.content
-          .replace(/^\uFEFF/, '')
-          .trimStart()
-          .match(/^#{1,6}\s+(.+)/)?.[1]
-      : undefined;
-  const markdownTitle = title.replace(/^#{1,6}\s+/, '').trim();
   const showTitle =
     (item.type === 'reddit_post' || !social) &&
     (item.type !== 'image' ||
       (!!item.title.trim() &&
         item.title.trim().toLowerCase() !== 'image' &&
         item.title.trim() !== item.caption?.trim())) &&
-    (item.type !== 'markdown' || !heading || heading.trim() !== markdownTitle) &&
+    (item.type !== 'markdown' || !markdownTitleMatchesContent(title, item.content)) &&
     !(item.type === 'code' && title.trim().toLowerCase() === typeLabel(item).toLowerCase()) &&
     !(item.type === 'secret' && title.trim().toLowerCase() === typeLabel(item).toLowerCase());
+  const titleTokens = item.type === 'markdown' ? parseInlineMarkdown(title) : null;
+  const renderedTitle =
+    titleTokens && titleTokens.some((token) => token.kind !== 'text' || token.text !== title)
+      ? titleTokens.map((token, index) =>
+          token.kind === 'text' ? (
+            token.text
+          ) : (
+            <Text
+              key={index}
+              allowFontScaling={false}
+              style={{
+                fontWeight: token.kind === 'bold' ? '700' : undefined,
+                fontStyle: token.kind === 'italic' ? 'italic' : undefined,
+                textDecorationLine: token.kind === 'strike' ? 'line-through' : undefined,
+                fontFamily: token.kind === 'code' ? fonts.mono : undefined,
+              }}
+            >
+              {token.text}
+            </Text>
+          ),
+        )
+      : title;
   const copy = async () => {
     try {
       if (item.type === 'credential' && !credentialDetails?.password)
@@ -363,7 +381,7 @@ export default function ItemDetail() {
                   lineHeight: item.type === 'note' ? 40 : 34,
                 }}
               >
-                {title}
+                {renderedTitle}
               </Text>
             )}
             {item.type === 'image' ? (
@@ -546,7 +564,7 @@ export default function ItemDetail() {
                     )}
                   </Pressable>
                 </View>
-                {item.username && (
+                {!!item.username && (
                   <View style={{ gap: 5 }}>
                     <Text
                       allowFontScaling={false}
