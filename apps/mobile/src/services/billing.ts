@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 import Constants from 'expo-constants';
+import Purchases from 'react-native-purchases';
 import { auth } from './auth';
 import { billingKey } from '../utils/billing-config';
 
@@ -27,7 +28,6 @@ export async function billingClient() {
       'Update the app to use subscriptions. Your current build does not include purchases yet.',
     );
 
-  const { default: Purchases } = await import('react-native-purchases');
   const next = identity
     .catch(() => {})
     .then(async () => {

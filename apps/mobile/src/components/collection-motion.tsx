@@ -51,7 +51,7 @@ export function useCollectionTransition(kind: TransitionKind) {
   return useContext(CollectionMotionContext)?.[kind];
 }
 
-const timing = { duration: 300, easing: Easing.bezier(0.4, 0, 0.2, 1) };
+const timing = { duration: 300, easing: Easing.bezier(0.25, 0.1, 0.25, 1) };
 
 function move(from: number, to: number) {
   'worklet';

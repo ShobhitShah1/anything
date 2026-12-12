@@ -14,6 +14,7 @@ export interface AiEditorLightProps {
   active: boolean;
   working: boolean;
   compact?: boolean;
+  driftDuration?: number;
 }
 
 const ribbon = {
@@ -29,6 +30,7 @@ export const AiEditorLight = memo(function AiEditorLight({
   active,
   working,
   compact = false,
+  driftDuration = 11000,
 }: AiEditorLightProps) {
   const { dark, colors } = useCollection();
   const id = useId().replace(/:/g, '');
@@ -71,7 +73,7 @@ export const AiEditorLight = memo(function AiEditorLight({
             width: '110%',
             height: compact ? 72 : 260,
             animationName: reduced ? undefined : ribbon,
-            animationDuration: 11000 + index * 1300,
+            animationDuration: driftDuration + index * 1300,
             animationDelay: -index * 3100,
             animationTimingFunction: 'ease-in-out',
             animationIterationCount: 'infinite',

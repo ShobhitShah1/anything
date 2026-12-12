@@ -9,6 +9,7 @@ import { aiClient, getAiAccess, type AiAccess } from '../services/ai';
 import { useCollection } from '../state/collection';
 import { fonts, radius, type } from '../theme';
 import { AiEditorLight } from './ai-editor-light';
+import { AiResponseStatus } from './ai-response-status';
 import { BottomSheet } from './bottom-sheet';
 import { MarkdownContent } from './markdown-content';
 import { Field, IconButton } from './ui';
@@ -244,24 +245,12 @@ export function CaptureAi({
                 entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
                 style={{ gap: 8 }}
               >
-                <Text
-                  allowFontScaling={false}
-                  accessibilityLiveRegion="polite"
-                  style={{ ...type.caption, color: colors.accent }}
-                >
-                  {working ? (result ? 'Writing your draft…' : 'Getting started…') : 'Preview'}
-                </Text>
-                {result ? (
-                  <MarkdownContent text={result} streaming={working} />
-                ) : (
-                  <Text
-                    allowFontScaling={false}
-                    numberOfLines={3}
-                    style={{ ...type.body, color: colors.muted }}
-                  >
-                    {prompt}
-                  </Text>
-                )}
+                <AiResponseStatus
+                  compact
+                  prompt={result ? '' : prompt}
+                  phase={working ? (result ? 'streaming' : 'thinking') : 'idle'}
+                />
+                {!!result && <MarkdownContent text={result} streaming={working} />}
               </Animated.View>
             ) : (
               <View style={{ gap: 8 }}>

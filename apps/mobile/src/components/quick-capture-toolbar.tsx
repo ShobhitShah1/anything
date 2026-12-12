@@ -11,6 +11,7 @@ import { Mic, Pencil, Eye, Sparkles, ArrowUp, Check, X } from 'lucide-react-nati
 import { useCollection } from '../state/collection';
 import { haptic } from '../utils/haptics';
 import type { useQuickAi } from './use-quick-ai';
+import { SaveProgress } from './save-progress';
 
 export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
   ai,
@@ -205,7 +206,7 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
             ]}
           >
             {saving || busy ? (
-              <ActivityIndicator size="small" color={disabled ? colors.muted : colors.paper} />
+              <SaveProgress color={disabled ? colors.muted : colors.paper} />
             ) : (
               <ActionIcon
                 size={22}

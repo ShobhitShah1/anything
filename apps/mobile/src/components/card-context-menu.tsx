@@ -127,6 +127,7 @@ export function CardContextMenu({
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
+  const landed = useSharedValue(false);
   const itemId = item.id;
   const closing = useRef(false);
   const afterClose = useRef<(() => unknown) | undefined>(undefined);
@@ -195,7 +196,6 @@ export function CardContextMenu({
   }, [previewReady]);
   useEffect(() => {
     if (phase !== 'finished') return;
-    // The UI thread has already handed visibility back to the source card.
     onClose();
 
     const action = afterClose.current;
@@ -214,25 +214,30 @@ export function CardContextMenu({
     closing.current = true;
     afterClose.current = action;
     dispatch('close');
-    if (reduced || !ready) {
-      progress.set(0);
-      liftedId.set(null);
-      finish();
-
-      return;
-    }
     progress.set(
-      withSpring(0, { duration: 400, dampingRatio: 1 }, (finished) => {
-        if (finished) {
+      withTiming(
+        0,
+        { duration: reduced || !ready ? 0 : 270, easing: Easing.bezier(0.25, 0.1, 0.25, 1) },
+        (finished) => {
+          if (!finished) return;
+          if (liftedId.get() !== itemId) {
+            scheduleOnRN(finish);
+
+            return;
+          }
+
+          // The card and its preview paint in different native windows. Hold the preview
+          // in place while the original becomes visible, then dismiss the modal.
+          landed.set(true);
           liftedId.set(null);
-          scheduleOnRN(finish);
-        }
-      }),
+          requestAnimationFrame(() => requestAnimationFrame(() => scheduleOnRN(finish)));
+        },
+      ),
     );
   };
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const previewStyle = useAnimatedStyle(() => ({
-    opacity: liftedId.get() === itemId ? 1 : 0,
+    opacity: liftedId.get() === itemId || landed.get() ? 1 : 0,
     transform: [
       { translateX: anchor.rect.x + (target.x - anchor.rect.x) * progress.get() },
       { translateY: anchor.rect.y + (target.y - anchor.rect.y) * progress.get() },

@@ -28,9 +28,15 @@ function fetchSubscription(uid: string, pendingUsage?: Promise<AiAccess>) {
   const initial = snapshot;
   const usage = pendingUsage ?? getAiAccess(new AbortController().signal);
   const billing = billingClient().then(async (client) => {
-    const [offerings, customer] = await Promise.all([client.getOfferings(), client.getCustomerInfo()]);
+    const [offers, customer] = await Promise.all([
+      client.getOfferings().then(
+        (offerings) => ({ offerings, offeringsError: null }),
+        (offeringsError: unknown) => ({ offerings: null, offeringsError }),
+      ),
+      client.getCustomerInfo(),
+    ]);
 
-    return { offerings, customer, active: hasPro(customer) };
+    return { ...offers, customer, active: hasPro(customer) };
   });
   const settled = Promise.allSettled([usage, billing]).then((results) => {
     const [usageResult, billingResult] = results;
@@ -44,7 +50,7 @@ function fetchSubscription(uid: string, pendingUsage?: Promise<AiAccess>) {
             ? billingResult.value.customer
             : (previous?.customer ?? null),
         plans:
-          billingResult.status === 'fulfilled'
+          billingResult.status === 'fulfilled' && billingResult.value.offerings
             ? subscriptionPlans(billingResult.value.offerings.current?.availablePackages || []).map(
                 (plan) => plan.storePackage,
               )

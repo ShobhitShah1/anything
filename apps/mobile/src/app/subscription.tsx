@@ -45,10 +45,10 @@ function Membership() {
   const state = useCollection();
   const { user } = state;
   const { colors } = state;
-  const setError = state.setError;
-  const setNotice = state.setNotice;
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const compact = screenWidth < 360 || screenHeight < 720;
+  const horizontalPadding = compact ? 18 : 24;
   const artWidth = Math.max(380, screenWidth);
   const cached = subscriptionSnapshot(user?.uid);
   const [access, setAccess] = useState<AiAccess | null>(cached?.access ?? null);
@@ -59,6 +59,8 @@ function Membership() {
   const [loading, setLoading] = useState(!!user && !cached?.customer);
   const [working, setWorking] = useState(false);
   const [pending, setPending] = useState<'approval' | 'verification' | null>(null);
+  const [storeError, setError] = useState('');
+  const [storeNotice, setNotice] = useState('');
   const operation = useRef(false);
   const focusController = useRef<AbortController | null>(null);
   const refreshVersion = useRef(0);
@@ -93,10 +95,21 @@ function Membership() {
       try {
         const result = await billing;
         if (!isCurrent()) return;
-        const current = result.offerings.current;
-
         setCustomer(result.customer);
         if (result.active) setPending(null);
+        if (!result.offerings) {
+          if (!result.active) {
+            if (__DEV__)
+              console.warn('[billing] Offerings request failed', {
+                code: (result.offeringsError as { code?: string } | null)?.code,
+              });
+            setError('The store couldn’t load plans. Check your connection and try again.');
+          }
+
+          return;
+        }
+
+        const current = result.offerings.current;
 
         const available = subscriptionPlans(current?.availablePackages || []).map(
           (plan) => plan.storePackage,
@@ -125,8 +138,6 @@ function Membership() {
             ? value
             : available[0]?.identifier || '',
         );
-        if (!available.length && !result.active)
-          setError('Plans are unavailable from the store right now. Try loading them again.');
       } catch (error) {
         if (!isCurrent()) return;
         if (__DEV__)
@@ -250,6 +261,8 @@ function Membership() {
     !working &&
     !state.busy;
   const needsStoreRefresh = !!user && !showMember && !pending && (!plan || !customer);
+  const plansUnavailable = !!user && !showMember && !loading && !options.length;
+  const actionFeedback = (!plansUnavailable && storeError) || storeNotice;
   const subscribe = () => {
     if (!user) {
       void state.signIn();
@@ -434,7 +447,7 @@ function Membership() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingHorizontal: 24,
+          paddingHorizontal: horizontalPadding,
           paddingTop: 12,
           paddingBottom: 16,
           gap: 16,
@@ -443,7 +456,14 @@ function Membership() {
           alignSelf: 'center',
         }}
       >
-        <View style={{ minHeight: 212, justifyContent: 'center', paddingBottom: 24, gap: 3 }}>
+        <View
+          style={{
+            minHeight: compact ? 168 : 196,
+            justifyContent: 'center',
+            paddingBottom: compact ? 16 : 22,
+            gap: 3,
+          }}
+        >
           <Text
             allowFontScaling={false}
             style={{
@@ -461,8 +481,8 @@ function Membership() {
             accessibilityRole="header"
             style={{
               color: colors.ink,
-              fontSize: 48,
-              lineHeight: 54,
+              fontSize: compact ? 39 : 48,
+              lineHeight: compact ? 45 : 54,
               letterSpacing: -2,
               fontWeight: '400',
             }}
@@ -473,8 +493,8 @@ function Membership() {
             allowFontScaling={false}
             style={{
               color: colors.ink,
-              fontSize: 58,
-              lineHeight: 66,
+              fontSize: compact ? 48 : 58,
+              lineHeight: compact ? 54 : 66,
               letterSpacing: -2,
               fontFamily: fonts.editorial,
               fontStyle: 'italic',
@@ -518,6 +538,12 @@ function Membership() {
             >
               Write, refine and research with your collection.
             </Text>
+            <Text
+              allowFontScaling={false}
+              style={{ color: colors.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }}
+            >
+              Ad-free browsing
+            </Text>
           </View>
         )}
 
@@ -548,6 +574,9 @@ function Membership() {
                 {previewing ? 'Preview' : paid ? 'Active' : 'Verifying access'}
               </Text>
             </View>
+            <Text allowFontScaling={false} style={muted}>
+              Ad-free browsing included
+            </Text>
             {(paid || previewing) && displayedAccess && (
               <>
                 <Text
@@ -618,9 +647,10 @@ function Membership() {
                 >
                   {user ? 'Plans are unavailable right now' : 'Your membership starts here'}
                 </Text>
-                <Text allowFontScaling={false} style={muted}>
+                <Text allowFontScaling={false} accessibilityLiveRegion="polite" style={muted}>
                   {user
-                    ? 'Refresh to load the latest store prices.'
+                    ? storeError ||
+                      'The store hasn’t returned a price for your account. Try loading plans again.'
                     : 'Sign in to see your plans and keep Pro with your account.'}
                 </Text>
               </View>
@@ -645,7 +675,7 @@ function Membership() {
                     flex: 1,
                     gap: 12,
                     minHeight: 156,
-                    padding: 16,
+                    padding: compact ? 12 : 16,
                     borderRadius: 20,
                     backgroundColor: selected === item.id ? colors.ink : colors.paper,
                     opacity: pressed ? 0.65 : 1,
@@ -740,7 +770,7 @@ function Membership() {
       </ScrollView>
       <View
         style={{
-          paddingHorizontal: 24,
+          paddingHorizontal: horizontalPadding,
           paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 8),
           backgroundColor: 'transparent',
@@ -750,6 +780,19 @@ function Membership() {
         }}
       >
         <View style={{ maxWidth: 512, width: '100%', alignSelf: 'center' }}>
+          {!!actionFeedback && (
+            <Text
+              allowFontScaling={false}
+              accessibilityLiveRegion="polite"
+              style={{
+                ...muted,
+                color: storeError ? colors.danger : colors.muted,
+                marginBottom: 8,
+              }}
+            >
+              {actionFeedback}
+            </Text>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={

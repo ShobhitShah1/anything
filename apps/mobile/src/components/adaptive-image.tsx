@@ -123,7 +123,10 @@ export function AdaptiveImage({
             if (ratios.size >= 256) ratios.delete(ratios.keys().next().value!);
             ratios.set(uri, measured);
           }
-          if (aspectRatio !== measured) setLoaded({ uri, ratio: measured });
+          // A fixed cover thumbnail has the same frame at every source aspect ratio.
+          if (!(thumbnail && objectFit === 'cover') && aspectRatio !== measured) {
+            setLoaded({ uri, ratio: measured });
+          }
         }}
         style={[
           {

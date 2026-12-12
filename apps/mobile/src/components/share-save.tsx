@@ -4,6 +4,7 @@ import {
   AppState,
   BackHandler,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   ToastAndroid,
@@ -22,6 +23,7 @@ import { CollectionProvider, useCollection } from '../state/collection';
 import { saveAndroidShare, type AndroidSharePayload } from '../services/android-share-save';
 import { radius, type } from '../theme';
 import { Action } from './ui';
+import { SaveProgress } from './save-progress';
 
 function hasPayload(payload: AndroidSharePayload) {
   return !!(payload.text?.trim() || payload.files?.length || payload.inputError);
@@ -53,6 +55,7 @@ function ShareSheet({ initial }: { initial: AndroidSharePayload }) {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [sheetContentHeight, setSheetContentHeight] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -83,6 +86,7 @@ function ShareSheet({ initial }: { initial: AndroidSharePayload }) {
   const totalPages = Math.max(1, Math.ceil(options.length / MAX_WHEEL_SLOTS));
   const safePage = Math.min(page, totalPages - 1);
   const horizontalInset = Math.max(insets.left, insets.right, 20);
+  const sheetHeight = height - insets.top;
   const wheelSize = Math.max(
     148,
     Math.floor(
@@ -206,17 +210,26 @@ function ShareSheet({ initial }: { initial: AndroidSharePayload }) {
         onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: '#00000090' }]}
       />
-      <View
+      <ScrollView
         accessibilityViewIsModal
+        bounces={false}
+        scrollEnabled={sheetContentHeight > sheetHeight}
+        onContentSizeChange={(_, contentHeight) => setSheetContentHeight(contentHeight)}
         style={{
           width: '100%',
           maxWidth: 420,
-          paddingHorizontal: horizontalInset,
-          paddingTop: 16,
-          paddingBottom: Math.max(insets.bottom, 14) + 6,
+          maxHeight: sheetHeight,
+          flexGrow: 0,
+          flexShrink: 1,
+          overflow: 'hidden',
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
           backgroundColor: colors.paper,
+        }}
+        contentContainerStyle={{
+          paddingHorizontal: horizontalInset,
+          paddingTop: 16,
+          paddingBottom: Math.max(insets.bottom, 14) + 6,
         }}
       >
         <View
@@ -417,7 +430,7 @@ function ShareSheet({ initial }: { initial: AndroidSharePayload }) {
               title={saving ? 'Saving…' : 'Save here'}
               disabled={saveDisabled}
               onPress={() => void save()}
-              leading={saving && <ActivityIndicator color={colors.canvas} />}
+              leading={saving && <SaveProgress color={colors.canvas} size={18} />}
             />
           </>
         )}
@@ -449,7 +462,7 @@ function ShareSheet({ initial }: { initial: AndroidSharePayload }) {
             )}
           </View>
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }

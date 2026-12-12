@@ -1,11 +1,128 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowUpRight } from 'lucide-react-native';
 import { router } from 'expo-router';
+import { useIsFocused } from 'expo-router/react-navigation';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useCollection } from '../state/collection';
 import { fonts } from '../theme';
+import { haptic } from '../utils/haptics';
+import { AiEditorLight } from './ai-editor-light';
 import { MembershipBackdrop } from './membership-backdrop';
 
-export function PlusCard({ compact = false }: { compact?: boolean }) {
+export const compactProWidth = 76;
+
+const proLabels = ['Go Pro', 'Explore AI', 'Ad-free'] as const;
+const labelInterval = 4000;
+const labelCycle = labelInterval * proLabels.length;
+const settledLabel = { opacity: 1, transform: [{ translateY: 0 }] };
+const labelRoll = {
+  from: settledLabel,
+  '31.33%': settledLabel,
+  '33.33%': { opacity: 0, transform: [{ translateY: -8 }] },
+  '98%': { opacity: 0, transform: [{ translateY: 8 }] },
+  to: settledLabel,
+};
+
+const styles = StyleSheet.create({
+  compactLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    includeFontPadding: false,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+  },
+  labelSlot: {
+    flex: 1,
+    height: 18,
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  animatedLabel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+});
+
+function ProLabel({ active, color }: { active: boolean; color: string }) {
+  const focused = useIsFocused();
+  const reduced = useReducedMotion();
+  const animate = active && focused && !reduced;
+
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.labelSlot}
+    >
+      {animate ? (
+        proLabels.map((label, index) => (
+          <Animated.Text
+            key={label}
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
+            ellipsizeMode="tail"
+            style={[
+              styles.compactLabel,
+              styles.animatedLabel,
+              {
+                color,
+                opacity: index === 0 ? 1 : 0,
+                animationName: labelRoll,
+                animationDuration: labelCycle,
+                animationDelay: index === 0 ? 0 : index * labelInterval - labelCycle,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+              },
+            ]}
+          >
+            {label}
+          </Animated.Text>
+        ))
+      ) : (
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.65}
+          ellipsizeMode="tail"
+          style={[styles.compactLabel, { color }]}
+        >
+          {proLabels[0]}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function ProAura({ active, surface }: { active: boolean; surface: string }) {
+  const focused = useIsFocused();
+
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.6 }]}>
+      <AiEditorLight active={active && focused} compact working={false} driftDuration={5000} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            experimental_backgroundImage: `linear-gradient(to bottom, ${surface} 0%, ${surface} 48%, ${surface}00 100%)`,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+export function PlusCard({
+  compact = false,
+  active = true,
+}: {
+  compact?: boolean;
+  active?: boolean;
+}) {
   const { colors, user, setSignInPrompt, pro } = useCollection();
 
   return (
@@ -15,44 +132,56 @@ export function PlusCard({ compact = false }: { compact?: boolean }) {
         pro
           ? 'Manage Anything Pro'
           : user
-            ? 'Explore Anything Pro. 100 AI responses each month.'
-            : 'Sign in to explore Anything Pro'
+            ? 'Explore Anything Pro. 100 AI responses each month and ad-free browsing.'
+            : 'Sign in to explore Anything Pro, AI writing, and ad-free browsing.'
       }
       onPress={() => (user ? router.push('/subscription') : setSignInPrompt('pro'))}
+      onPressIn={haptic.tap}
       style={({ pressed }) => ({
         minHeight: compact ? 44 : 72,
         justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
+        opacity: pressed ? 0.8 : 1,
         flexShrink: 0,
       })}
     >
       {compact ? (
         <View
           style={{
-            width: 76,
+            width: compactProWidth,
+            height: 34,
+            paddingHorizontal: 7,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 5,
-            paddingVertical: 8,
-            borderRadius: 99,
-            backgroundColor: pro ? colors.ink : colors.soft,
+            overflow: 'hidden',
+            borderRadius: 12,
+            borderCurve: 'continuous',
+            borderWidth: 1,
+            borderColor: pro ? colors.ink : colors.line,
+            backgroundColor: pro ? colors.ink : colors.paper,
           }}
         >
-          <Text
-            allowFontScaling={false}
-            maxFontSizeMultiplier={1.1}
-            numberOfLines={1}
-            style={{
-              color: pro ? colors.canvas : colors.ink,
-              fontSize: 12,
-              lineHeight: 18,
-              fontWeight: '600',
-            }}
-          >
-            {pro ? 'Pro' : 'Go Pro'}
-          </Text>
-          <ArrowUpRight size={12} color={pro ? colors.canvas : colors.accent} />
+          {pro ? (
+            <>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.65}
+                ellipsizeMode="tail"
+                style={[styles.compactLabel, { flexShrink: 1, color: colors.canvas }]}
+              >
+                Pro
+              </Text>
+              <ArrowUpRight size={12} color={colors.canvas} />
+            </>
+          ) : (
+            <>
+              <ProAura active={active} surface={colors.paper} />
+              <ProLabel active={active} color={colors.ink} />
+            </>
+          )}
         </View>
       ) : (
         <View

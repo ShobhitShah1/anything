@@ -2,7 +2,6 @@ import { BlurTargetView } from 'expo-blur';
 import { useScrollHeader } from './use-scroll-header';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
@@ -45,6 +44,7 @@ import {
 import { useCollection } from '../state/collection';
 import { haptic } from '../utils/haptics';
 import { Field, HeaderBackTitle, IconButton } from './ui';
+import { SaveProgress } from './save-progress';
 import { FilterChips } from './filter-chips';
 import { ImageCarousel } from './image-carousel';
 import { draftItem, type DraftKind } from '../utils/draft';
@@ -1395,7 +1395,7 @@ export function CaptureEditor() {
             opacity: busy ? 0.65 : 1,
           }}
         >
-          {busy && <ActivityIndicator color={colors.accent} />}
+          {busy && <SaveProgress color={colors.accent} />}
           <Text
             allowFontScaling={false}
             style={{

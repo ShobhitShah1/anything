@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   BackHandler,
   TextInput,
@@ -57,7 +56,7 @@ import { useCollection } from '../state/collection';
 import { Action, CollectionSearch, IconButton } from '../components/ui';
 import { FilterChips } from '../components/filter-chips';
 import { BrandMark } from '../components/brand-mark';
-import { PlusCard } from '../components/plus-card';
+import { compactProWidth, PlusCard } from '../components/plus-card';
 import { CardContextMenu } from '../components/card-context-menu';
 import { SaveCard, type CardAnchor } from '../components/save-card';
 import { CollectionCell, CollectionMotion } from '../components/collection-motion';
@@ -75,6 +74,7 @@ import { QuickCaptureToolbar } from '../components/quick-capture-toolbar';
 import { AiEditorLight } from '../components/ai-editor-light';
 import { MarkdownContent } from '../components/markdown-content';
 import { AiResponseStatus } from '../components/ai-response-status';
+import { SaveProgress } from '../components/save-progress';
 import { WelcomeScene } from '../components/welcome-scene';
 import { CollectionAd } from '../components/collection-ad';
 import { noteAdTransition } from '../services/ads';
@@ -363,13 +363,17 @@ export default function Home() {
       insets.bottom,
       keyboard.progress.get(),
       expandProgress.get(),
-      scrollOffset.get(),
+      0,
     ),
   );
-  const captureStyle = useAnimatedStyle(() => ({
+  // Scrolling moves the panel without recalculating its clip or editor layout.
+  const captureTranslation = useDerivedValue(() => keyboard.height.get() + scrollOffset.get());
+  const captureWindowStyle = useAnimatedStyle(() => ({
     height: frame.get().windowHeight,
+  }));
+  const captureStyle = useAnimatedStyle(() => ({
     opacity: captureVisibility.get(),
-    transform: [{ translateY: frame.get().translateY }],
+    transform: [{ translateY: captureTranslation.get() }],
   }));
   const captureRevealStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: frame.get().revealOffset }],
@@ -404,7 +408,7 @@ export default function Home() {
     return interpolate(
       selectionMorph.get(),
       [0, 1],
-      [frame.get().translateY - floatingShapeY, keyboardOffset],
+      [captureTranslation.get() - floatingShapeY, keyboardOffset],
     );
   });
 
@@ -743,7 +747,7 @@ export default function Home() {
       headerRight: () => (
         <View
           style={{
-            width: state.pro ? 44 : 128,
+            width: state.pro ? 44 : compactProWidth + 52,
             height: 44,
             alignItems: 'flex-end',
             justifyContent: 'center',
@@ -758,7 +762,7 @@ export default function Home() {
               homeHeaderStyle,
             ]}
           >
-            {!state.pro && <PlusCard compact />}
+            {!state.pro && <PlusCard compact active={!captureOpen} />}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -1028,6 +1032,7 @@ export default function Home() {
             overflow: 'hidden',
             zIndex: 6,
           },
+          captureWindowStyle,
           captureStyle,
         ]}
       >
@@ -1202,7 +1207,7 @@ export default function Home() {
             }}
           >
             {saving ? (
-              <ActivityIndicator color={colors.accent} />
+              <SaveProgress color={colors.accent} />
             ) : (
               <Clipboard size={19} color={colors.accent} strokeWidth={1.6} />
             )}
