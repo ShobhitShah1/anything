@@ -19,7 +19,8 @@ import { CollectionProvider, useCollection } from '../state/collection';
 import { Feedback, FeedbackHost } from '../components/feedback';
 import { UpdateNotice } from '../components/update-notice';
 import { LaunchScreen } from '../components/launch-screen';
-import { loadSubscription, subscriptionSnapshot } from '../services/subscription';
+import { getAiAccess } from '../services/ai';
+import { subscriptionSnapshot } from '../services/subscription';
 import { SignInSheet } from '../components/sign-in-sheet';
 import { ShareIntentListener } from '../components/share-intent-listener';
 import { billingClient } from '../services/billing';
@@ -104,47 +105,60 @@ function Routes() {
     let client: Awaited<ReturnType<typeof billingClient>> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
+    let syncing = false;
+    let customerUpdates = 0;
     const cached = subscriptionSnapshot(uid);
     let usagePaid: boolean | undefined = cached?.access?.paid;
     let billingActive: boolean | undefined = cached?.customer ? hasPro(cached.customer) : undefined;
+    let usageChecked = !!cached?.access;
+    const usageRequest = new AbortController();
 
     const applyMembership = () => {
       if (disposed || (usagePaid === undefined && billingActive === undefined)) return;
       setMembership({
         uid,
         active: usagePaid === true || billingActive === true,
-        adsEligible: confirmedFreeAccount(usagePaid, billingActive),
+        adsEligible: usageChecked && confirmedFreeAccount(usagePaid, billingActive),
       });
     };
 
     const changed = (info: Parameters<typeof hasPro>[0]) => {
+      customerUpdates += 1;
       billingActive = hasPro(info);
       applyMembership();
     };
 
-    const attachBillingListener = () => {
-      if (disposed || client) return;
-      void billingClient()
-        .then((value) => {
-          if (disposed || client) return;
-          client = value;
-          client.addCustomerInfoUpdateListener(changed);
-        })
-        .catch(() => {});
+    const refreshCustomer = async () => {
+      const value = await billingClient();
+      if (disposed) return;
+      if (!client) {
+        client = value;
+        client.addCustomerInfoUpdateListener(changed);
+      }
+      const updates = customerUpdates;
+      const info = await value.getCustomerInfo();
+      if (!disposed && updates === customerUpdates) changed(info);
     };
 
     const syncMembership = () => {
-      if (disposed) return;
+      if (disposed || syncing) return;
       if (retryTimer) {
         clearTimeout(retryTimer);
         retryTimer = undefined;
       }
-      attachBillingListener();
-      void loadSubscription(uid).then(([usage, billing]) => {
+      syncing = true;
+      const refreshUsage = getAiAccess(usageRequest.signal)
+        .then((usage) => {
+          usagePaid = usage.paid;
+        })
+        .finally(() => {
+          usageChecked = true;
+          applyMembership();
+        });
+
+      void Promise.allSettled([refreshUsage, refreshCustomer()]).then(() => {
+        syncing = false;
         if (disposed) return;
-        if (usage.status === 'fulfilled') usagePaid = usage.value.paid;
-        if (billing.status === 'fulfilled') billingActive = billing.value.active;
-        applyMembership();
         if (
           (usagePaid === undefined || billingActive === undefined) &&
           usagePaid !== true &&
@@ -173,6 +187,7 @@ function Routes() {
 
     return () => {
       disposed = true;
+      usageRequest.abort();
       if (retryTimer) clearTimeout(retryTimer);
       sub.remove();
       client?.removeCustomerInfoUpdateListener(changed);

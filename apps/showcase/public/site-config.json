@@ -46,7 +46,8 @@
           "paragraphs": [
             "On your device or browser: saved content, folders, tags, preferences and local image/cache data. With Google sign-in: Firebase Authentication account identifiers and profile information. With sync enabled: eligible saved content and folders in Cloud Firestore. Large local images may remain on the original device.",
             "For paid AI: Firebase account ID, subscription access checks, usage counts and an expiring request reservation. RevenueCat receives subscription/customer information; Google Play or Apple processes your purchase. Anything does not receive your full payment-card number or CVV.",
-            "When the app requests ads, the Google Mobile Ads SDK may process your IP address, device identifiers, ad interactions and diagnostics for advertising, measurement and fraud prevention. The data Google receives depends on your device, consent choices and the app version."
+            "When the app requests ads, the Google Mobile Ads SDK may process your IP address, device identifiers, ad interactions and diagnostics for advertising, measurement and fraud prevention. The data Google receives depends on your device, consent choices and the app version.",
+            "Android builds with Google Analytics for Firebase send automatic events such as session starts, along with app and device information and an app instance identifier, to Google. We use this data to understand app usage. Analytics advertising ID collection and ad personalization signals are disabled."
           ]
         },
         {

@@ -2,7 +2,8 @@ export function confirmedFreeAccount(
   usagePaid: boolean | undefined,
   billingActive: boolean | undefined,
 ) {
-  return usagePaid === false && billingActive === false;
+  // AI usage can be unavailable or report free fallback access during a billing outage.
+  return usagePaid !== true && billingActive === false;
 }
 
 export function canShowAds({

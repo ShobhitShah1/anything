@@ -54,7 +54,7 @@ test('Firestore REST encoding and decoding round-trip all CloudEntry shapes', ()
   );
 });
 
-test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via REST', async () => {
+test('cloudStore paginates, refreshes auth, commits, and backs off quota-limited reads', async () => {
   const source = ts.transpileModule(
     readFileSync(new URL('../services/cloud-store.ts', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
@@ -74,6 +74,9 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
     data: { id: 'f2', name: 'Two', createdAt: 200 },
   };
   let pageRequests = 0;
+  let now = 0;
+  let foreground;
+  let quotaExceeded = false;
   const exports = {};
 
   runInNewContext(source, {
@@ -82,6 +85,7 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
     AbortController,
     AbortSignal,
     TextEncoder,
+    Date: { now: () => now },
     setInterval: () => 1,
     clearInterval: () => {},
     process: { env: { EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'proj-1' } },
@@ -90,7 +94,11 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
         return {
           AppState: {
             currentState: 'active',
-            addEventListener: () => ({ remove: () => {} }),
+            addEventListener: (_event, listener) => {
+              foreground = () => listener('active');
+
+              return { remove: () => {} };
+            },
           },
         };
       if (name === 'expo/fetch')
@@ -99,6 +107,12 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
             calls.push({ url, init });
             if (init.method === 'GET') {
               pageRequests += 1;
+              if (quotaExceeded)
+                return {
+                  ok: false,
+                  status: 429,
+                  json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED' } }),
+                };
               if (pageRequests === 1) return { ok: false, status: 401, json: async () => ({}) };
               if (pageRequests === 2)
                 return {
@@ -144,20 +158,13 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
   });
 
   const store = exports.cloudStore('u1', async () => {});
-  const received = await new Promise((resolve, reject) => {
-    const stop = store.watch(
-      (entries) => {
-        stop();
-        resolve(entries);
-      },
-      (err) => {
-        stop();
-        reject(err);
-      },
-    );
-  });
+  const snapshots = [];
+  const errors = [];
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  const stop = store.watch((entries) => snapshots.push(entries), (error) => errors.push(error));
+  await tick();
 
-  assert.equal(received.length, 2);
+  assert.equal(snapshots[0].length, 2);
   assert.deepEqual(tokenCalls.slice(0, 2), [false, true]);
   assert.equal(calls[1].init.headers.Authorization, 'Bearer fresh-token');
 
@@ -170,4 +177,32 @@ test('cloudStore paginates reads, refreshes 401 tokens, and commits batches via 
     JSON.parse(commit.init.body).writes[0].update.name,
     'projects/proj-1/databases/(default)/documents/users/u1/collection/folder-f1',
   );
+
+  const reads = pageRequests;
+  now += 30_000;
+  foreground();
+  await tick();
+  assert.equal(pageRequests, reads);
+
+  now += 270_000;
+  quotaExceeded = true;
+  foreground();
+  await tick();
+  assert.equal(pageRequests, reads + 1);
+  assert.equal(errors.at(-1)?.quotaExhausted, true);
+  stop();
+
+  // Reconnecting or returning to the foreground during the backoff must not read again.
+  const stopRetry = store.watch((entries) => snapshots.push(entries), (error) => errors.push(error));
+  foreground();
+  await tick();
+  assert.equal(pageRequests, reads + 1);
+
+  now += 15 * 60_000;
+  quotaExceeded = false;
+  foreground();
+  await tick();
+  assert.equal(pageRequests, reads + 2);
+  assert.equal(snapshots.length, 2);
+  stopRetry();
 });

@@ -207,9 +207,11 @@ export default function Settings() {
         ? 'Saving your changes…'
         : state.status === 'connecting'
           ? 'Connecting to your collection…'
-          : state.status === 'error'
-            ? 'Connection needs attention'
-            : 'Saved on this device';
+          : state.status === 'quota'
+            ? 'Cloud sync paused. Saves stay on this device.'
+            : state.status === 'error'
+              ? 'Connection needs attention'
+              : 'Saved on this device';
 
   return (
     <BlurTargetView ref={targetRef} style={{ flex: 1, backgroundColor: colors.canvas }}>

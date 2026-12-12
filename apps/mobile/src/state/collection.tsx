@@ -19,7 +19,7 @@ import { startCollectionSync } from '../shared/utils/cloudSync';
 import { createQuickCaptures } from '../shared/utils/quickCapture';
 import { applyLinkPreview, fetchLinkPreview } from '../shared/utils/fetchPreview';
 import { auth, login, logout, onAuthStateChanged, type User } from '../services/auth';
-import { cloudStore } from '../services/cloud-store';
+import { cloudStore, CloudSyncError } from '../services/cloud-store';
 import { palettes } from '../theme';
 import { itemUrl } from '../utils/item';
 import { loadText, saveText } from '../utils/device-storage';
@@ -215,6 +215,11 @@ function useCollectionState(shareOnly: boolean) {
         },
         status: (status, error) => {
           if (!disposed) {
+            if (error instanceof CloudSyncError && error.quotaExhausted) {
+              setStatus('quota');
+
+              return;
+            }
             setStatus(status);
             if (error && !isHiddenServiceError(error)) {
               const message = visibleErrorMessage(

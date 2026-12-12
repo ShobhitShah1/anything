@@ -244,6 +244,7 @@ export function startCollectionSync(options: {
   let ready = false;
   let stopped = false;
   let writing = false;
+  let readError: unknown;
   const connectionTimer = setTimeout(() => {
     if (!stopped && !ready)
       options.status(
@@ -274,6 +275,10 @@ export function startCollectionSync(options: {
     clearTimeout(connectionTimer);
     if (!stopped) options.status('error', error);
   };
+  const failRead = (error: unknown) => {
+    readError = error;
+    fail(error);
+  };
   const publish = (entries: Map<string, CloudEntry>) => {
     if (sameEntries(current, entries)) return false;
     current = entries;
@@ -294,7 +299,10 @@ export function startCollectionSync(options: {
         for (const [key, entry] of batch) if (pending.get(key) === entry) pending.delete(key);
         persist();
       }
-      if (!stopped) options.status('synced');
+      if (!stopped) {
+        if (readError) fail(readError);
+        else options.status('synced');
+      }
     } catch (error) {
       fail(error);
     } finally {
@@ -323,6 +331,7 @@ export function startCollectionSync(options: {
       const initial = !ready;
 
       ready = true;
+      readError = undefined;
       clearTimeout(connectionTimer);
 
       const changed = publish(merged);
@@ -331,9 +340,9 @@ export function startCollectionSync(options: {
       if (pending.size) void flush();
       else options.status('synced');
     } catch (error) {
-      fail(error);
+      failRead(error);
     }
-  }, fail);
+  }, failRead);
 
   return {
     update(value: CloudCollection) {

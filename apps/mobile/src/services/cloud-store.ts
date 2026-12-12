@@ -10,8 +10,12 @@ import {
   type FirestoreDocument,
 } from '../utils/firestore-rest';
 
-const FIRESTORE_POLL_MS = 30_000;
 const FIRESTORE_TIMEOUT_MS = 15_000;
+const FIRESTORE_RETRY_MS = 60_000;
+const FIRESTORE_MIN_POLL_MS = 5 * 60_000;
+const FIRESTORE_MAX_POLL_MS = 30 * 60_000;
+const FIRESTORE_QUOTA_RETRY_MS = 15 * 60_000;
+let readQuotaRetryAt = 0;
 
 export class CloudSyncError extends Error {
   status: number;
@@ -20,6 +24,10 @@ export class CloudSyncError extends Error {
     super(message);
     this.status = status;
     this.code = code;
+  }
+
+  get quotaExhausted() {
+    return this.status === 429 || this.code === 'RESOURCE_EXHAUSTED';
   }
 }
 
@@ -111,20 +119,42 @@ export function cloudStore(uid: string, durable: () => Promise<void>): CloudStor
     watch(receive, fail) {
       let stopped = false;
       let inflight: AbortController | null = null;
-      let timer: ReturnType<typeof setInterval> | null = null;
+      let nextReadAt = 0;
 
       const refresh = () => {
-        if (stopped || inflight) return;
+        const now = Date.now();
+
+        if (stopped || inflight || now < nextReadAt) return;
+        if (now < readQuotaRetryAt) {
+          nextReadAt = readQuotaRetryAt;
+          fail(new CloudSyncError('Cloud sync is temporarily paused.', 429));
+
+          return;
+        }
 
         const controller = new AbortController();
 
         inflight = controller;
         void listEntries(controller.signal)
           .then((entries) => {
+            // Listing bills per document, including tombstones. Read larger collections less often.
+            const pollDelay = Math.max(
+              FIRESTORE_MIN_POLL_MS,
+              Math.min(FIRESTORE_MAX_POLL_MS, entries.length * 6_000),
+            );
+
+            nextReadAt = Date.now() + pollDelay;
             if (!stopped) receive(entries);
           })
           .catch((error) => {
-            if (!stopped && !controller.signal.aborted) fail(error);
+            if (stopped || controller.signal.aborted) return;
+            if (error instanceof CloudSyncError && error.quotaExhausted) {
+              readQuotaRetryAt = Date.now() + FIRESTORE_QUOTA_RETRY_MS;
+              nextReadAt = readQuotaRetryAt;
+            } else {
+              nextReadAt = Date.now() + FIRESTORE_RETRY_MS;
+            }
+            fail(error);
           })
           .finally(() => {
             if (inflight === controller) inflight = null;
@@ -132,9 +162,9 @@ export function cloudStore(uid: string, durable: () => Promise<void>): CloudStor
       };
 
       refresh();
-      timer = setInterval(() => {
+      const timer = setInterval(() => {
         if (AppState.currentState === 'active') refresh();
-      }, FIRESTORE_POLL_MS);
+      }, FIRESTORE_RETRY_MS);
 
       const appStateSub = AppState.addEventListener('change', (nextState) => {
         if (nextState === 'active') refresh();
@@ -142,7 +172,7 @@ export function cloudStore(uid: string, durable: () => Promise<void>): CloudStor
 
       return () => {
         stopped = true;
-        if (timer) clearInterval(timer);
+        clearInterval(timer);
         appStateSub.remove();
         inflight?.abort();
       };

@@ -14,12 +14,14 @@ import {
   shouldShowInterstitial,
 } from './ad-eligibility.ts';
 
-test('ads require both the server and store to confirm the account is free', () => {
+test('store-confirmed free accounts can see ads when AI status is unavailable', () => {
   assert.equal(confirmedFreeAccount(false, false), true);
   assert.equal(confirmedFreeAccount(true, false), false);
   assert.equal(confirmedFreeAccount(false, true), false);
   assert.equal(confirmedFreeAccount(false, undefined), false);
-  assert.equal(confirmedFreeAccount(undefined, false), false);
+  assert.equal(confirmedFreeAccount(undefined, false), true);
+  assert.equal(confirmedFreeAccount(undefined, true), false);
+  assert.equal(confirmedFreeAccount(undefined, undefined), false);
 });
 
 test('ads are hidden for Pro users, share sheet, and pending auth, and shown for non-Pro users', () => {

@@ -21,7 +21,7 @@
   </url>
   <url>
     <loc>https://anything.universallabs.space/about/blog/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -80,5 +80,85 @@
   <url>
     <loc>https://anything.universallabs.space/about/blog/save-x-reddit-instagram-posts-one-place.html</loc>
     <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/stop-messaging-yourself-whatsapp-telegram-notes.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-chat-archive.webp</image:loc>
+      <image:title>Stop messaging yourself: why chat apps make terrible archives</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/why-people-hoard-100-browser-tabs.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-browser-tabs.webp</image:loc>
+      <image:title>The psychology of 100 open tabs (and why bookmarks never helped)</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/personal-internet-library-against-link-rot.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-link-rot.webp</image:loc>
+      <image:title>Your personal corner of the web is disappearing</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/calm-archive-vs-read-it-later-guilt.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-collectors-fallacy.webp</image:loc>
+      <image:title>The read-it-later graveyard: beating the Collector's Fallacy</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/raindrop-mymind-google-keep-alternative-android.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-app-comparison.webp</image:loc>
+      <image:title>Raindrop.io vs mymind vs Google Keep vs Anything</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/voice-notes-and-quick-ai-capture-android.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-voice-capture.webp</image:loc>
+      <image:title>Voice dictation meets link capture: saving ideas before they vanish</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/private-swipe-file-moodboard-without-algorithms.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-swipe-file.webp</image:loc>
+      <image:title>Build a private swipe file: a Pinterest alternative without algorithms</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/how-to-organize-bookmarks-folders-tags-pins.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-folders-tags.webp</image:loc>
+      <image:title>Folders, tags, or pins? How to organize bookmarks so you find them</image:title>
+    </image:image>
   </url>
 </urlset>

@@ -147,6 +147,12 @@ Type checking gives Node a larger stack because the SDK’s combined native UI t
 
 ## Platform and privacy limits
 
+### Firebase Analytics on Android
+
+The native Android build collects Firebase's automatic app and session events when `apps/mobile/google-services.json` is present. In EAS, provide the same file through a `GOOGLE_SERVICES_JSON` file environment variable. Use the Android registration for `app.anything.mobile` in the Firebase project linked to Google Analytics. Analytics disables advertising ID collection and ad personalization signals.
+
+Rebuild Android after adding the configuration file. To verify a test device, run `adb shell setprop debug.firebase.analytics.app app.anything.mobile`, relaunch Anything, and open Firebase Analytics → DebugView. Run `adb shell setprop debug.firebase.analytics.app .none.` when finished. The current Firebase project has an Android app registration.
+
 ### AdMob and Expo Update setup
 
 AdMob renders custom native ads and frequency-capped interstitials for free signed-in and guest users after consent allows ad requests; Anything Pro accounts do not see ads. Development (`__DEV__`) uses AdMob's `TestIds` ad units, while release builds use the live Android unit IDs in `app.config.ts` and `src/services/ads.ts`. Expo Go cannot load this native module; install a development or release build to test it.
