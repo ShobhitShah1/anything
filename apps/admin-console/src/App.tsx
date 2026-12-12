@@ -60,6 +60,7 @@ export function App() {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [saves, setSaves] = useState<Save[]>([]),
+    [dataSource, setDataSource] = useState<'D1' | 'Firestore'>('Firestore'),
     [search, setSearch] = useState(''),
     [selectedUid, setSelectedUid] = useState(''),
     [tab, setTab] = useState('Overview'),
@@ -106,9 +107,10 @@ export function App() {
   useEffect(() => {
     if (!user || !admin || !app) return;
     let live = true;
-    getDocs(query(collectionGroup(getFirestore(app), 'collection'), limit(500)))
-      .then((s) => {
+    const loadFromFirestore = () =>
+      getDocs(query(collectionGroup(getFirestore(app), 'collection'), limit(500))).then((s) => {
         if (!live) return;
+        setDataSource('Firestore');
         setSaves(
           s.docs
             .map((d) => {
@@ -127,7 +129,50 @@ export function App() {
             })
             .filter((save): save is Save => save !== null),
         );
-      })
+      });
+    const load = async () => {
+      if (workerUrl) {
+        const token = await user.getIdToken();
+        const response = await fetch(`${new URL(workerUrl).origin}/sync/admin`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) {
+          const payload = (await response.json()) as {
+            entries?: {
+              uid: string;
+              id: string;
+              kind: string;
+              data: Record<string, unknown>;
+            }[];
+          };
+          if (!live) return;
+          setDataSource('D1');
+          setSaves(
+            (payload.entries || []).map((entry) => {
+              const v = entry.data || {};
+
+              return {
+                uid: entry.uid,
+                id: String(entry.id),
+                kind: String(entry.kind),
+                title: String(v.title || '(untitled)'),
+                type: String(v.type || entry.kind || ''),
+                date: Number(v.createdAt || 0),
+                data: v,
+              };
+            }),
+          );
+
+          return;
+        }
+        if (response.status !== 404 && response.status !== 501) {
+          const body = (await response.json().catch(() => ({}))) as { message?: string };
+          throw new Error(body.message || `Admin sync returned HTTP ${response.status}.`);
+        }
+      }
+      await loadFromFirestore();
+    };
+    load()
       .catch((e) => live && setError((e as Error).message))
       .finally(() => live && setLoading(false));
     return () => {
@@ -354,7 +399,7 @@ export function App() {
               <p>
                 {error
                   ? 'Use the error above to check the deployed rules and Firebase project.'
-                  : `${saves.length} records read directly from Firestore. The list is capped at 500 records per refresh.`}
+                  : `${saves.length} records read directly from ${dataSource}. The list is capped at 500 records per refresh.`}
               </p>
               <p className="footnote">
                 Firebase project: <code>{config.projectId}</code>

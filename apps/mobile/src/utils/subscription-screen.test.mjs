@@ -22,20 +22,30 @@ function render({
   openPolicy = () => {},
   development = false,
   preview = false,
+  access = { paid: false, remaining: 3 },
+  plans = [
+    { identifier: '$rc_monthly', product: { subscriptionPeriod: 'P1M', priceString: '₹99' } },
+  ],
+  storeActive = false,
+  purchasePackage = () => {},
+  loadSubscription = () => ({ usage: new Promise(() => {}), billing: new Promise(() => {}) }),
+  setLoading = () => {},
+  setError = () => {},
+  setNotice = () => {},
 } = {}) {
   const exports = {};
   let stateIndex = 0;
   const snapshot = {
-    access: { paid: false, remaining: 3 },
+    access,
     customer: { entitlements: { active: {} } },
-    plans: [
-      { identifier: '$rc_monthly', product: { subscriptionPeriod: 'P1M', priceString: '₹99' } },
-    ],
+    plans,
   };
+  let focusEffect;
   const jsx = (type, props) => ({ type, props });
 
   runInNewContext(source, {
     exports,
+    AbortController,
     process: { env: {} },
     __DEV__: development,
     require(name) {
@@ -48,12 +58,16 @@ function render({
           useState(initial) {
             const index = stateIndex++;
 
-            return [index === 4 ? loading : index === 5 ? working : initial, () => {}];
+            return [
+              index === 4 ? loading : index === 5 ? working : initial,
+              index === 4 ? setLoading : () => {},
+            ];
           },
         };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (name === 'react-native')
         return {
+          AppState: { addEventListener: () => ({ remove: () => {} }) },
           useWindowDimensions: () => ({ width: 320, height: 800 }),
           Image: 'Artwork',
           ActivityIndicator: 'Spinner',
@@ -62,7 +76,13 @@ function render({
           Text: 'Text',
           View: 'View',
         };
-      if (name === 'expo-router') return { Stack: { Screen: 'Screen' }, useFocusEffect: () => {} };
+      if (name === 'expo-router')
+        return {
+          Stack: { Screen: 'Screen' },
+          useFocusEffect: (effect) => {
+            focusEffect = effect;
+          },
+        };
       if (name === 'react-native-safe-area-context')
         return { useSafeAreaInsets: () => ({ top: 20, bottom: 20 }) };
       if (name === '../state/collection')
@@ -73,12 +93,29 @@ function render({
             busy: false,
             devPro: preview,
             setDevPro: () => {},
+            setError,
+            setNotice,
           }),
         };
-      if (name === '../services/subscription') return { subscriptionSnapshot: () => snapshot };
-      if (name === '../services/billing') return { REVENUECAT_TEST_MODE: false };
+      if (name === '../services/subscription')
+        return { subscriptionSnapshot: () => snapshot, loadSubscription };
+      if (name === '../services/auth') return { auth: { currentUser: { uid: 'one' } } };
+      if (name === '../services/billing')
+        return {
+          REVENUECAT_TEST_MODE: false,
+          billingClient: async () => ({
+            getCustomerInfo: async () => ({ active: storeActive }),
+            purchasePackage,
+            addCustomerInfoUpdateListener: () => {},
+            removeCustomerInfoUpdateListener: () => {},
+          }),
+        };
       if (name === '../utils/billing-config')
-        return { ENTITLEMENT_ID: 'anything_pro', hasPro: () => false };
+        return {
+          ENTITLEMENT_ID: 'anything_pro',
+          hasPro: (info) => info.active === true,
+          billingError: (error) => error.message,
+        };
       if (name === '../utils/subscription-plans') return { subscriptionPlans };
       if (name === '../utils/open-link') return { openLink: async (url) => openPolicy(url) };
       if (name === '../components/membership-backdrop') return { MembershipBackdrop: 'Gradient' };
@@ -99,9 +136,29 @@ function render({
   }
 
   visit(wrapper.type(wrapper.props));
+  focusEffect?.();
 
   return nodes;
 }
+
+test('a store plan opens checkout without AI usage and rechecks for an active purchase', async () => {
+  const purchases = [];
+  const purchasePackage = async (plan) => {
+    purchases.push(plan.identifier);
+    throw new Error('Checkout cancelled');
+  };
+
+  for (const storeActive of [false, true]) {
+    const { node } = render({ access: null, storeActive, purchasePackage }).find(
+      ({ node }) => node.props.accessibilityLabel === 'Subscribe to Monthly',
+    );
+
+    assert.equal(node.props.disabled, false);
+    node.props.onPress();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.deepEqual(purchases, ['$rc_monthly']);
+});
 
 test('cached plans stay visible and loading stays inside the purchase button', () => {
   for (const mode of [{}, { working: true }, { loading: true }]) {
@@ -212,4 +269,29 @@ test('policy links open the public pages and the gradient and fixed typography r
       .filter(({ node }) => node.type === 'Text')
       .every(({ node }) => node.props.allowFontScaling === false),
   );
+});
+
+test('retrying unavailable plans sets loading even when cached customer exists', () => {
+  const loadingUpdates = [];
+  const calls = [];
+  const nodes = render({
+    plans: [],
+    setLoading: (value) => loadingUpdates.push(value),
+    loadSubscription: (uid, retryBilling) => {
+      calls.push({ uid, retryBilling });
+
+      return { usage: new Promise(() => {}), billing: new Promise(() => {}) };
+    },
+  });
+  const retry = nodes.find(({ node }) => node.props.accessibilityLabel === 'Retry loading plans');
+
+  assert.ok(retry);
+  assert.equal(retry.node.props.disabled, false);
+  loadingUpdates.length = 0;
+  retry.node.props.onPress();
+  assert.deepEqual(calls, [
+    { uid: 'one', retryBilling: false },
+    { uid: 'one', retryBilling: true },
+  ]);
+  assert.equal(loadingUpdates[0], true);
 });

@@ -11,6 +11,7 @@ test('early upgrades allow remaining free responses without policy URL configura
     user: {},
     plan: { storePackage: {} },
     access: { paid: false, remaining: 3 },
+    customer: {},
     REVENUECAT_TEST_MODE: false,
     paid: false,
     previewing: false,
@@ -22,10 +23,11 @@ test('early upgrades allow remaining free responses without policy URL configura
   };
 
   assert.equal(runInNewContext(expression, ready), true);
+  assert.equal(runInNewContext(expression, { ...ready, access: null }), true);
   for (const blocked of [
     { user: null },
     { plan: null },
-    { access: null },
+    { customer: null },
     { paid: true },
     { previewing: true },
     { storeActive: true },

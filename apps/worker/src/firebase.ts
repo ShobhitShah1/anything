@@ -87,11 +87,35 @@ async function accessToken(env: FirebaseEnv, fetchImpl: typeof fetch) {
 }
 
 type Field = {
-  integerValue?: string;
-  stringValue?: string;
   nullValue?: null;
-  mapValue?: { fields: Record<string, Field> };
+  booleanValue?: boolean;
+  integerValue?: string;
+  doubleValue?: number;
+  stringValue?: string;
+  timestampValue?: string;
+  arrayValue?: { values?: Field[] };
+  mapValue?: { fields?: Record<string, Field> };
 };
+function decodeField(value: Field | undefined): unknown {
+  if (!value || typeof value !== 'object') return undefined;
+  if ('nullValue' in value) return null;
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return value.doubleValue;
+  if ('stringValue' in value) return value.stringValue;
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('arrayValue' in value) return (value.arrayValue?.values || []).map(decodeField);
+  if ('mapValue' in value) return decodeFields(value.mapValue?.fields);
+  return undefined;
+}
+export function decodeFields(fields: Record<string, Field> = {}): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const decoded = decodeField(value);
+    if (decoded !== undefined) result[key] = decoded;
+  }
+  return result;
+}
 export function encodeUsage(usage: Usage): Record<string, Field> {
   return {
     freeUsed: { integerValue: String(usage.freeUsed || 0) },
@@ -183,6 +207,29 @@ export function firebase(env: FirebaseEnv, fetchImpl: typeof fetch = fetch) {
       return user.localId;
     },
     read,
+    async listCollection(uid: string) {
+      const entries: Record<string, unknown>[] = [];
+      let pageToken = '';
+      do {
+        const params = new URLSearchParams({ pageSize: '300' });
+        if (pageToken) params.set('pageToken', pageToken);
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)/documents/users/${encodeURIComponent(uid)}/collection?${params.toString()}`;
+        const response = await fetchImpl(url, {
+          headers: await headers(),
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!response.ok) throw new Error('Could not read legacy collection');
+        const data = (await response.json()) as {
+          documents?: { fields?: Record<string, Field> }[];
+          nextPageToken?: string;
+        };
+        for (const doc of data.documents || []) {
+          if (doc.fields) entries.push(decodeFields(doc.fields));
+        }
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
+      return entries;
+    },
     async update(uid: string, update: (usage: Usage) => Usage) {
       for (let attempt = 0; attempt < 5; attempt++) {
         const snapshot = await read(uid);

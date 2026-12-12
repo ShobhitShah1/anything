@@ -56,7 +56,7 @@ function Membership() {
   const [customer, setCustomer] = useState<CustomerInfo | null>(cached?.customer ?? null);
   const storeActive = !!customer && hasPro(customer);
   const [selected, setSelected] = useState(cached?.plans[0]?.identifier || '');
-  const [loading, setLoading] = useState(!!user && !cached);
+  const [loading, setLoading] = useState(!!user && !cached?.customer);
   const [working, setWorking] = useState(false);
   const [pending, setPending] = useState<'approval' | 'verification' | null>(null);
   const operation = useRef(false);
@@ -68,49 +68,35 @@ function Membership() {
   }, [user, access, customer, plans]);
 
   const refresh = useCallback(
-    async (signal: AbortSignal) => {
+    async (signal: AbortSignal, retryBilling = false) => {
       if (!user) return;
 
       const version = ++refreshVersion.current;
       const cached = subscriptionSnapshot(user.uid);
 
-      setLoading(!cached?.access || (!cached.customer && !cached.plans.length));
+      setLoading(retryBilling || !cached?.customer);
       setError('');
       setNotice('');
 
-      const results = await loadSubscription(user.uid);
+      const isCurrent = () =>
+        !signal.aborted &&
+        version === refreshVersion.current &&
+        auth?.currentUser?.uid === user.uid;
+      const { usage, billing } = loadSubscription(user.uid, retryBilling);
 
-      if (
-        signal.aborted ||
-        version !== refreshVersion.current ||
-        auth?.currentUser?.uid !== user.uid
-      )
-        return;
+      void usage
+        .then((result) => {
+          if (isCurrent()) setAccess(result);
+        })
+        .catch(() => {});
 
-      const [usage, offerings] = results;
+      try {
+        const result = await billing;
+        if (!isCurrent()) return;
+        const current = result.offerings.current;
 
-      if (usage.status === 'fulfilled') setAccess(usage.value);
-      if (
-        usage.status === 'fulfilled' &&
-        !usage.value.paid &&
-        offerings.status === 'fulfilled' &&
-        offerings.value.active
-      )
-        setNotice(
-          'A store subscription was found. Server access is still being verified; refresh or restore in a moment.',
-        );
-
-      const messages: string[] = [];
-
-      if (usage.status === 'rejected')
-        messages.push(
-          usage.reason instanceof Error ? usage.reason.message : 'Could not load AI usage.',
-        );
-      if (offerings.status === 'fulfilled') {
-        const current = offerings.value.offerings.current;
-
-        setCustomer(offerings.value.customer);
-        if (offerings.value.active) setPending(null);
+        setCustomer(result.customer);
+        if (result.active) setPending(null);
 
         const available = subscriptionPlans(current?.availablePackages || []).map(
           (plan) => plan.storePackage,
@@ -119,7 +105,7 @@ function Membership() {
         if (__DEV__)
           console.info('[billing] Offerings response', {
             currentOffering: current?.identifier ?? null,
-            offerings: Object.values(offerings.value.offerings.all).map((offering) => ({
+            offerings: Object.values(result.offerings.all).map((offering) => ({
               id: offering.identifier,
               packages: offering.availablePackages.map((pkg) => ({
                 packageId: pkg.identifier,
@@ -139,24 +125,18 @@ function Membership() {
             ? value
             : available[0]?.identifier || '',
         );
-        if (
-          !available.length &&
-          !offerings.value.active &&
-          !(usage.status === 'fulfilled' && usage.value.paid)
-        )
-          messages.push(
-            'Plans are not available from the store yet. You can still use any free AI responses.',
-          );
-      } else {
+        if (!available.length && !result.active)
+          setError('Plans are unavailable from the store right now. Try loading them again.');
+      } catch (error) {
+        if (!isCurrent()) return;
         if (__DEV__)
           console.warn('[billing] Offerings request failed', {
-            code: offerings.reason?.code,
-            message: offerings.reason?.message,
+            code: (error as { code?: string } | null)?.code,
           });
-        messages.push(offerings.reason?.message || 'Could not load subscription plans.');
+        setError(error instanceof Error ? error.message : 'Could not load subscription plans.');
+      } finally {
+        if (isCurrent()) setLoading(false);
       }
-      setError(messages.join('\n'));
-      setLoading(false);
     },
     [setError, setLoading, setNotice, user],
   );
@@ -178,10 +158,16 @@ function Membership() {
         if (controller.signal.aborted || auth?.currentUser?.uid !== user?.uid) return;
         setCustomer(info);
         if (hasPro(info)) setPending(null);
+        const version = refreshVersion.current;
+
         if (!operation.current)
           void getAiAccess(controller.signal)
             .then((result) => {
-              if (!controller.signal.aborted && auth?.currentUser?.uid === user?.uid)
+              if (
+                !controller.signal.aborted &&
+                version === refreshVersion.current &&
+                auth?.currentUser?.uid === user?.uid
+              )
                 setAccess(result);
             })
             .catch(() => {});
@@ -255,7 +241,7 @@ function Membership() {
   const canPurchase =
     !!user &&
     !!plan?.storePackage &&
-    (!!access || REVENUECAT_TEST_MODE) &&
+    !!customer &&
     !paid &&
     !previewing &&
     !storeActive &&
@@ -263,9 +249,17 @@ function Membership() {
     !loading &&
     !working &&
     !state.busy;
+  const needsStoreRefresh = !!user && !showMember && !pending && (!plan || !customer);
   const subscribe = () => {
     if (!user) {
       void state.signIn();
+
+      return;
+    }
+    if (needsStoreRefresh) {
+      const signal = focusController.current?.signal;
+
+      if (signal && !signal.aborted) void refresh(signal, true);
 
       return;
     }
@@ -290,6 +284,14 @@ function Membership() {
       }
       if (!canPurchase || !plan?.storePackage) return;
 
+      const info = await client.getCustomerInfo();
+      if (auth?.currentUser?.uid !== user.uid) return;
+      if (hasPro(info)) {
+        setCustomer(info);
+        setNotice('Your store subscription is already active.');
+
+        return;
+      }
       const purchase = await client.purchasePackage(plan.storePackage);
 
       if (auth?.currentUser?.uid !== user.uid) return;
@@ -305,13 +307,17 @@ function Membership() {
       try {
         await verifyPurchase();
       } catch {
+        setNotice('');
         setError('Purchase confirmed. Refresh to verify access; you do not need to buy again.');
       }
     });
   };
   const muted = { color: colors.muted, fontSize: 12, lineHeight: 19 };
   const disabled =
-    working || loading || state.busy || (!!user && !paid && !storeActive && !canPurchase);
+    working ||
+    loading ||
+    state.busy ||
+    (!!user && !showMember && !canPurchase && !needsStoreRefresh);
   const membership = customer?.entitlements.active[ENTITLEMENT_ID];
   const expiration = membership?.expirationDate ? new Date(membership.expirationDate) : null;
   const billingDate =
@@ -337,6 +343,7 @@ function Membership() {
       try {
         await verifyPurchase();
       } catch {
+        setNotice('');
         setError('Subscription restored. Refresh to verify access; do not buy again.');
       }
     });
@@ -752,7 +759,9 @@ function Membership() {
                   ? 'Manage subscription'
                   : !user
                     ? 'Continue with Google'
-                    : `Subscribe to ${plan?.title || 'Anything Pro'}`
+                    : needsStoreRefresh
+                      ? 'Retry loading plans'
+                      : `Subscribe to ${plan?.title || 'Anything Pro'}`
             }
             accessibilityState={{
               disabled: !previewing && disabled,
@@ -808,9 +817,11 @@ function Membership() {
                         ? 'Awaiting payment approval'
                         : !user
                           ? 'Continue with Google'
-                          : REVENUECAT_TEST_MODE
-                            ? 'Try test subscription'
-                            : 'Get Anything Pro'}
+                          : needsStoreRefresh
+                            ? 'Retry loading plans'
+                            : REVENUECAT_TEST_MODE
+                              ? 'Try test subscription'
+                              : 'Get Anything Pro'}
             </Text>
           </Pressable>
           <Text

@@ -12,7 +12,7 @@ type Snapshot = {
 };
 
 let snapshot: { uid: string; value: Snapshot } | undefined;
-let pending: { uid: string; promise: ReturnType<typeof fetchSubscription> } | undefined;
+let pending: { uid: string; request: ReturnType<typeof fetchSubscription> } | undefined;
 
 export function subscriptionSnapshot(uid?: string) {
   return uid && auth?.currentUser?.uid === uid && snapshot?.uid === uid
@@ -24,47 +24,49 @@ export function rememberSubscription(uid: string, value: Snapshot) {
   if (auth?.currentUser?.uid === uid) snapshot = { uid, value };
 }
 
-async function fetchSubscription(uid: string) {
+function fetchSubscription(uid: string, pendingUsage?: Promise<AiAccess>) {
   const initial = snapshot;
-  const results = await Promise.allSettled([
-    getAiAccess(new AbortController().signal),
-    billingClient().then(async (client) => {
-      const [offerings, customer] = await Promise.all([
-        client.getOfferings(),
-        client.getCustomerInfo(),
-      ]);
+  const usage = pendingUsage ?? getAiAccess(new AbortController().signal);
+  const billing = billingClient().then(async (client) => {
+    const [offerings, customer] = await Promise.all([client.getOfferings(), client.getCustomerInfo()]);
 
-      return { offerings, customer, active: hasPro(customer) };
-    }),
-  ]);
-  const [usage, billing] = results;
-  const previous = subscriptionSnapshot(uid);
+    return { offerings, customer, active: hasPro(customer) };
+  });
+  const settled = Promise.allSettled([usage, billing]).then((results) => {
+    const [usageResult, billingResult] = results;
+    const previous = subscriptionSnapshot(uid);
 
-  if (snapshot === initial)
-    rememberSubscription(uid, {
-      access: usage.status === 'fulfilled' ? usage.value : (previous?.access ?? null),
-      customer:
-        billing.status === 'fulfilled' ? billing.value.customer : (previous?.customer ?? null),
-      plans:
-        billing.status === 'fulfilled'
-          ? subscriptionPlans(billing.value.offerings.current?.availablePackages || []).map(
-              (plan) => plan.storePackage,
-            )
-          : (previous?.plans ?? []),
-    });
+    if (snapshot === initial)
+      rememberSubscription(uid, {
+        access: usageResult.status === 'fulfilled' ? usageResult.value : (previous?.access ?? null),
+        customer:
+          billingResult.status === 'fulfilled'
+            ? billingResult.value.customer
+            : (previous?.customer ?? null),
+        plans:
+          billingResult.status === 'fulfilled'
+            ? subscriptionPlans(billingResult.value.offerings.current?.availablePackages || []).map(
+                (plan) => plan.storePackage,
+              )
+            : (previous?.plans ?? []),
+      });
 
-  return results;
-}
-
-export function loadSubscription(uid: string) {
-  if (pending?.uid === uid) return pending.promise;
-
-  const request = { uid, promise: fetchSubscription(uid) };
-
-  pending = request;
-  void request.promise.finally(() => {
-    if (pending === request) pending = undefined;
+    return results;
   });
 
-  return request.promise;
+  return { usage, billing, settled };
+}
+
+export function loadSubscription(uid: string, retryBilling = false) {
+  const current = pending?.uid === uid ? pending.request : undefined;
+  if (current && !retryBilling) return current;
+
+  const entry = { uid, request: fetchSubscription(uid, current?.usage) };
+
+  pending = entry;
+  void entry.request.settled.finally(() => {
+    if (pending === entry) pending = undefined;
+  });
+
+  return entry.request;
 }

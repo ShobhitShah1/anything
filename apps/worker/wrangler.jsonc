@@ -1,14 +1,24 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "anything-ai",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-10-25",
-  "workers_dev": true,
-  "vars": {
-    "FIREBASE_PROJECT_ID": "anything-66dbd",
-    "FIREBASE_API_KEY": "AIzaSyC_Ukm6L5Jq7o_8wlZLRxLisKDr1QPvwKI",
-    "ALLOW_SANDBOX_PURCHASES": "false",
-    "ADMIN_CONSOLE_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
-  },
-  "observability": { "enabled": false },
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "anything-ai",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-25",
+	"workers_dev": true,
+	"vars": {
+		"FIREBASE_PROJECT_ID": "anything-66dbd",
+		"FIREBASE_API_KEY": "AIzaSyC_Ukm6L5Jq7o_8wlZLRxLisKDr1QPvwKI",
+		"ALLOW_SANDBOX_PURCHASES": "false",
+		"ADMIN_CONSOLE_ORIGINS": "https://shobhitshah1.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
+		"APP_ORIGINS": "https://anything.universallabs.space,https://anything.pages.dev,https://shobhitshah1.github.io,http://localhost:5173,http://127.0.0.1:5173",
+	},
+	"observability": {
+		"enabled": false
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "anything-db",
+			"database_id": "bd2e1231-cc0a-4f5c-93ed-c8b790471561"
+		}
+	],
 }

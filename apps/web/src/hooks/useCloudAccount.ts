@@ -17,7 +17,7 @@ function accountError(error: unknown): string {
     code === 'aborted' ||
     code === 'internal' ||
     code === 'unavailable' ||
-    /quota|resource[_ -]?exhausted|rate[_ -]?limit|too[_ -]?many[_ -]?(?:requests|attempts)|limit exceeded|service unavailable/i.test(
+    /quota|resource[_ -]?exhausted|rate[_ -]?limit|too[_ -]?many[_ -]?(?:requests|attempts)|limit exceeded|(?:service|temporarily) unavailable/i.test(
       message,
     )
   )

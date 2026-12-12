@@ -435,3 +435,422 @@ test('expiry and renewal are rechecked on each request without trusting a stale 
   assert.equal(renewed.used, 5);
   assert.equal(source.calls(), 0);
 });
+
+function createMemoryD1() {
+  const aiUsage = new Map();
+  const entries = new Map();
+  const migrations = new Map();
+
+  const statement = (sql, params = []) => {
+    const exec = () => {
+      if (sql.startsWith('SELECT free_used, paid_used')) {
+        const row = aiUsage.get(params[0]);
+        return { first: row ? { ...row } : null, results: row ? [{ ...row }] : [] };
+      }
+      if (sql.startsWith('INSERT OR IGNORE INTO ai_usage')) {
+        const [uid, free_used, paid_used, month, pending_id, pending_until] = params;
+        if (aiUsage.has(uid)) return { changes: 0 };
+        aiUsage.set(uid, { uid, free_used, paid_used, month, pending_id, pending_until, updated_at: 1 });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('UPDATE ai_usage')) {
+        const [free_used, paid_used, month, pending_id, pending_until, nextVersion, uid, version] =
+          params;
+        const row = aiUsage.get(uid);
+        if (!row || row.updated_at !== version) return { changes: 0 };
+        aiUsage.set(uid, {
+          uid,
+          free_used,
+          paid_used,
+          month,
+          pending_id,
+          pending_until,
+          updated_at: nextVersion,
+        });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('SELECT firestore_imported_at, last_attempt_at FROM sync_migrations')) {
+        const row = migrations.get(params[0]);
+        return { first: row ? { ...row } : null };
+      }
+      if (sql.startsWith('INSERT INTO sync_migrations (uid, firestore_imported_at, last_attempt_at) VALUES (?, 0, ?)')) {
+        const [uid, last_attempt_at] = params;
+        const existing = migrations.get(uid);
+        migrations.set(uid, {
+          uid,
+          firestore_imported_at: existing?.firestore_imported_at ?? 0,
+          last_attempt_at,
+        });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('INSERT INTO sync_migrations (uid, firestore_imported_at, last_attempt_at) VALUES (?, ?, ?)')) {
+        const [uid, firestore_imported_at, last_attempt_at] = params;
+        migrations.set(uid, { uid, firestore_imported_at, last_attempt_at });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('SELECT COALESCE(MAX(updated_at), 0)')) {
+        const uid = params[0];
+        let max_ts = 0;
+        for (const row of entries.values()) {
+          if (row.uid === uid && row.updated_at > max_ts) max_ts = row.updated_at;
+        }
+        return { first: { max_ts } };
+      }
+      if (sql.startsWith('INSERT OR IGNORE INTO collection_entries')) {
+        const [uid, entry_key, kind, id, deleted, data_json, updated_at] = params;
+        const key = `${uid}\0${entry_key}`;
+        if (entries.has(key)) return { changes: 0 };
+        entries.set(key, { uid, entry_key, kind, id, deleted, data_json, updated_at });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('INSERT INTO collection_entries')) {
+        const [uid, entry_key, kind, id, deleted, data_json, updated_at] = params;
+        const key = `${uid}\0${entry_key}`;
+        const existing = entries.get(key);
+        if (
+          existing &&
+          existing.deleted === deleted &&
+          (existing.data_json ?? '') === (data_json ?? '')
+        )
+          return { changes: 0 };
+        entries.set(key, { uid, entry_key, kind, id, deleted, data_json, updated_at });
+        return { changes: 1 };
+      }
+      if (sql.startsWith('SELECT kind, id, deleted, data_json, updated_at FROM collection_entries')) {
+        const [uid, since, limit] = params;
+        const results = [...entries.values()]
+          .filter((row) => row.uid === uid && row.updated_at > since)
+          .sort((a, b) => a.updated_at - b.updated_at)
+          .slice(0, limit);
+        return { results };
+      }
+      if (sql.startsWith('SELECT uid, kind, id, data_json, updated_at FROM collection_entries')) {
+        const [limit] = params;
+        const results = [...entries.values()]
+          .filter((row) => row.deleted === 0)
+          .sort((a, b) => b.updated_at - a.updated_at)
+          .slice(0, limit);
+        return { results };
+      }
+      throw new Error(`Unhandled SQL: ${sql}`);
+    };
+    return {
+      _exec: exec,
+      bind: (...next) => statement(sql, next),
+      first: async () => exec().first ?? null,
+      all: async () => ({ results: exec().results ?? [] }),
+      run: async () => ({ meta: { changes: exec().changes ?? 0 } }),
+    };
+  };
+
+  return {
+    aiUsage,
+    entries,
+    prepare: (sql) => statement(sql),
+    batch: async (stmts) => stmts.map((s) => ({ meta: { changes: s._exec().changes ?? 0 } })),
+  };
+}
+
+test('paid users are not blocked when usage storage is unavailable', async (t) => {
+  const source = upstream();
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'firestore.googleapis.com')
+      return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
+    if (url.hostname === 'api.revenuecat.com')
+      return Response.json({
+        subscriber: {
+          entitlements: {
+            anything_pro: {
+              product_identifier: 'pro_monthly',
+              expires_date: new Date(Date.now() + 86400000).toISOString(),
+            },
+          },
+          subscriptions: { pro_monthly: { is_sandbox: false } },
+        },
+      });
+    return source.mock(input, options);
+  });
+  const status = await invoke(request('status'));
+  assert.equal(status.response.status, 200);
+  assert.equal(JSON.parse(status.text).paid, true);
+  assert.equal(JSON.parse(status.text).remaining, 100);
+
+  const generate = await invoke(request('generate'));
+  assert.equal(generate.response.status, 200);
+  assert.match(generate.text, /A useful draft\./);
+  assert.equal(source.calls(), 1);
+});
+
+test('D1 storage enforces AI usage and provides incremental /sync without blocking on Firestore quota', async (t) => {
+  const db = createMemoryD1();
+  const source = upstream();
+  let firestoreReads = 0;
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'firestore.googleapis.com') {
+      firestoreReads += 1;
+      return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
+    }
+    return source.mock(input, options);
+  });
+
+  const runWithD1 = async (req) => {
+    const pending = [];
+    const response = await worker.fetch(
+      req,
+      { ...env, DB: db, APP_ORIGINS: 'https://anything.universallabs.space' },
+      { waitUntil: (task) => pending.push(task) },
+    );
+    const text = await response.text();
+    await Promise.all(pending);
+    return { response, text };
+  };
+
+  // Initial sync succeeds even when Firestore returns 429 quota exceeded.
+  const initial = await runWithD1(
+    new Request('https://example.com/sync?since=0', {
+      method: 'GET',
+      headers: {
+        Origin: 'https://anything.universallabs.space',
+        Authorization: 'Bearer valid',
+      },
+    }),
+  );
+  assert.equal(initial.response.status, 200);
+  assert.equal(
+    initial.response.headers.get('Access-Control-Allow-Origin'),
+    'https://anything.universallabs.space',
+  );
+  assert.deepEqual(JSON.parse(initial.text), {
+    entries: [],
+    cursor: 0,
+    hasMore: false,
+    migrated: false,
+  });
+  assert.equal(firestoreReads, 1);
+
+  // Writing items stores them in D1 and advances the cursor.
+  const note = {
+    kind: 'item',
+    id: 'n1',
+    deleted: false,
+    data: { id: 'n1', type: 'note', title: 'Hello', content: 'World', createdAt: 1000 },
+  };
+  const write = await runWithD1(
+    new Request('https://example.com/sync', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries: [note] }),
+    }),
+  );
+  assert.equal(write.response.status, 200);
+  const { cursor } = JSON.parse(write.text);
+  assert.ok(cursor > 0);
+
+  // Duplicate entries in a single batch or repeated identical writes never duplicate rows in D1.
+  await runWithD1(
+    new Request('https://example.com/sync', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries: [note, note] }),
+    }),
+  );
+  assert.equal(db.entries.size, 1);
+
+  // Delta sync at previous cursor returns only new entries, and at latest cursor returns empty.
+  const all = JSON.parse(
+    (
+      await runWithD1(
+        new Request('https://example.com/sync?since=0', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer valid' },
+        }),
+      )
+    ).text,
+  );
+  assert.equal(all.entries.length, 1);
+  assert.equal(all.entries[0].id, 'n1');
+  assert.equal(firestoreReads, 1); // Cooldown prevents hammering Firestore while quota is exhausted.
+
+  const delta = JSON.parse(
+    (
+      await runWithD1(
+        new Request(`https://example.com/sync?since=${cursor}`, {
+          method: 'GET',
+          headers: { Authorization: 'Bearer valid' },
+        }),
+      )
+    ).text,
+  );
+  assert.deepEqual(delta, { entries: [], cursor, hasMore: false, migrated: false });
+
+  // Admin sync endpoint requires owner UID.
+  const deniedAdmin = await runWithD1(
+    new Request('https://example.com/sync/admin', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer valid' },
+    }),
+  );
+  assert.equal(deniedAdmin.response.status, 403);
+
+  const ownerAdmin = await runWithD1(
+    new Request('https://example.com/sync/admin', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer owner' },
+    }),
+  );
+  assert.equal(ownerAdmin.response.status, 200);
+  assert.equal(JSON.parse(ownerAdmin.text).entries.length, 1);
+
+  // AI free usage enforcement runs purely on D1 without touching Firestore.
+  for (let i = 0; i < 3; i++) {
+    const res = await runWithD1(request('generate'));
+    assert.equal(res.response.status, 200);
+  }
+  const fourth = await runWithD1(request('generate'));
+  assert.equal(fourth.response.status, 402);
+});
+
+test('recovered Firestore saves merge into D1 without overwriting newer D1 edits', async (t) => {
+  const db = createMemoryD1();
+  const source = upstream();
+  let now = 2_000_000;
+  t.mock.method(Date, 'now', () => now);
+  let firestoreQuota = true;
+  let firestoreReads = 0;
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'firestore.googleapis.com') {
+      firestoreReads += 1;
+      if (firestoreQuota)
+        return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
+      return Response.json({
+        documents: [
+          {
+            fields: {
+              kind: { stringValue: 'item' },
+              id: { stringValue: 'n1' },
+              deleted: { booleanValue: false },
+              data: {
+                mapValue: {
+                  fields: {
+                    id: { stringValue: 'n1' },
+                    type: { stringValue: 'note' },
+                    title: { stringValue: 'Old Firestore Title' },
+                    content: { stringValue: 'Old body' },
+                    createdAt: { integerValue: '500' },
+                  },
+                },
+              },
+            },
+          },
+          {
+            fields: {
+              kind: { stringValue: 'item' },
+              id: { stringValue: 'old-only' },
+              deleted: { booleanValue: false },
+              data: {
+                mapValue: {
+                  fields: {
+                    id: { stringValue: 'old-only' },
+                    type: { stringValue: 'note' },
+                    title: { stringValue: 'Legacy Save' },
+                    content: { stringValue: 'From Firestore' },
+                    createdAt: { integerValue: '400' },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      });
+    }
+    return source.mock(input, options);
+  });
+
+  const runWithD1 = async (req) => {
+    const pending = [];
+    const response = await worker.fetch(req, { ...env, DB: db }, { waitUntil: (p) => pending.push(p) });
+    const text = await response.text();
+    await Promise.all(pending);
+    return { response, text };
+  };
+
+  // While Firestore is down, user writes an updated version of n1 to D1.
+  await runWithD1(
+    new Request('https://example.com/sync?since=0', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer valid' },
+    }),
+  );
+  const { cursor } = JSON.parse(
+    (
+      await runWithD1(
+        new Request('https://example.com/sync', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer valid', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            entries: [
+              {
+                kind: 'item',
+                id: 'n1',
+                deleted: false,
+                data: { id: 'n1', type: 'note', title: 'Newer D1 Title', content: 'Updated', createdAt: 500 },
+              },
+            ],
+          }),
+        }),
+      )
+    ).text,
+  );
+
+  // Firestore recovers after the 15-minute cooldown; incremental poll receives old-only and preserves n1.
+  firestoreQuota = false;
+  now += 15 * 60_000;
+  const recovered = JSON.parse(
+    (
+      await runWithD1(
+        new Request(`https://example.com/sync?since=${cursor}`, {
+          method: 'GET',
+          headers: { Authorization: 'Bearer valid' },
+        }),
+      )
+    ).text,
+  );
+  assert.deepEqual(
+    recovered.entries.map((entry) => entry.id),
+    ['old-only'],
+  );
+  assert.equal(recovered.migrated, true);
+
+  const full = JSON.parse(
+    (
+      await runWithD1(
+        new Request('https://example.com/sync?since=0', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer valid' },
+        }),
+      )
+    ).text,
+  );
+  const byId = Object.fromEntries(full.entries.map((entry) => [entry.id, entry]));
+  assert.equal(byId.n1.data.title, 'Newer D1 Title');
+  assert.equal(byId['old-only'].data.title, 'Legacy Save');
+  assert.equal(full.migrated, true);
+  assert.equal(firestoreReads, 2); // Marked imported once; subsequent full reads never touch Firestore.
+
+  // Zero-usage accounts with a 404 in Firestore aiUsage are seeded into D1 and never query Firestore again.
+  let usageReads = 0;
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'firestore.googleapis.com' && url.pathname.includes('/aiUsage/')) {
+      usageReads += 1;
+      return Response.json({ error: { status: 'NOT_FOUND' } }, { status: 404 });
+    }
+    return source.mock(input, options);
+  });
+  await runWithD1(request('status'));
+  await runWithD1(request('status'));
+  assert.equal(usageReads, 1);
+});

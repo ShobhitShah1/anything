@@ -44,14 +44,15 @@ function setup() {
   return { ...exports, auth, requests, product };
 }
 
-test('startup prefetch and opening membership share a request and retain ready plans', async () => {
+test('store plans are available while AI usage is pending or unavailable', async () => {
   const cache = setup();
   const startup = cache.loadSubscription('one');
 
   assert.equal(cache.loadSubscription('one'), startup);
   assert.equal(cache.requests.length, 1);
+  assert.equal((await startup.billing).offerings.current.availablePackages[0], cache.product);
   cache.requests[0].resolve({ paid: false, remaining: 3 });
-  await startup;
+  await startup.settled;
   assert.equal(cache.subscriptionSnapshot('one').plans[0], cache.product);
   assert.equal(cache.subscriptionSnapshot('one').access.remaining, 3);
 
@@ -60,7 +61,7 @@ test('startup prefetch and opening membership share a request and retain ready p
   assert.equal(cache.subscriptionSnapshot('one').plans[0], cache.product);
   cache.requests[1].reject(new Error('Offline'));
 
-  const [usage] = await refreshed;
+  const [usage] = await refreshed.settled;
 
   assert.equal(usage.status, 'rejected');
   assert.equal(cache.subscriptionSnapshot('one').access.remaining, 3);
@@ -75,9 +76,9 @@ test('late responses from another account cannot replace the signed-in account s
   const second = cache.loadSubscription('two');
 
   cache.requests[1].resolve({ paid: false, remaining: 2 });
-  await second;
+  await second.settled;
   cache.requests[0].resolve({ paid: true, remaining: 100 });
-  await first;
+  await first.settled;
   assert.equal(cache.subscriptionSnapshot('two').access.remaining, 2);
   assert.equal(cache.subscriptionSnapshot('one'), undefined);
   cache.auth.currentUser = null;
@@ -89,7 +90,7 @@ test('purchase and restore state can update the snapshot without fetching again'
   const request = cache.loadSubscription('one');
 
   cache.requests[0].resolve({ paid: false, remaining: 3 });
-  await request;
+  await request.settled;
   cache.rememberSubscription('one', {
     ...cache.subscriptionSnapshot('one'),
     access: { paid: true, remaining: 100 },
@@ -108,6 +109,6 @@ test('a background response cannot overwrite a newer purchase snapshot', async (
     plans: [cache.product],
   });
   cache.requests[0].resolve({ paid: false, remaining: 3 });
-  await request;
+  await request.settled;
   assert.equal(cache.subscriptionSnapshot('one').access.paid, true);
 });
