@@ -12,6 +12,7 @@ import { firebase, type FirebaseEnv } from './firebase.ts';
 import { handlePreview } from './preview.ts';
 import {
   d1Storage,
+  normalizeBlogSlug,
   validateSyncBatch,
   validateSyncEntry,
   type SyncEntry,
@@ -106,6 +107,13 @@ function parseOrigins(raw?: string) {
     .filter(Boolean);
 }
 
+function isBlogPreviewOrigin(origin: string) {
+  return (
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+    /^https:\/\/[a-z0-9-]+\.anything\.pages\.dev$/.test(origin)
+  );
+}
+
 export default {
   async fetch(
     request: Request,
@@ -115,16 +123,22 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const isSyncRoute = path === '/sync' || path === '/sync/admin';
+    const isBlogViewsRoute = path === '/blog/views';
     const origin = request.headers.get('Origin');
-    const allowedOrigins = isSyncRoute
-      ? [...new Set([...parseOrigins(env.APP_ORIGINS), ...parseOrigins(env.ADMIN_CONSOLE_ORIGINS)])]
-      : parseOrigins(env.ADMIN_CONSOLE_ORIGINS);
-    const originAllowed = !!origin && allowedOrigins.includes(origin);
+    const allowedOrigins =
+      isSyncRoute || isBlogViewsRoute
+        ? [...new Set([...parseOrigins(env.APP_ORIGINS), ...parseOrigins(env.ADMIN_CONSOLE_ORIGINS)])]
+        : parseOrigins(env.ADMIN_CONSOLE_ORIGINS);
+    const originAllowed =
+      !!origin && (allowedOrigins.includes(origin) || (isBlogViewsRoute && isBlogPreviewOrigin(origin)));
     const corsHeaders = originAllowed
       ? {
           'Access-Control-Allow-Origin': origin,
-          'Access-Control-Allow-Methods': isSyncRoute ? 'GET, POST, OPTIONS' : 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          'Access-Control-Allow-Methods':
+            isSyncRoute || isBlogViewsRoute ? 'GET, POST, OPTIONS' : 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': isBlogViewsRoute
+            ? 'Content-Type'
+            : 'Authorization, Content-Type',
           'Access-Control-Max-Age': '86400',
           Vary: 'Origin',
         }
@@ -150,6 +164,45 @@ export default {
     }
     const fb = firebase(env);
     const d1 = env.DB ? d1Storage(env.DB) : undefined;
+    if (isBlogViewsRoute) {
+      if (!d1) {
+        return reply(
+          { error: 'views_unavailable', message: 'Page view storage is not configured.' },
+          503,
+        );
+      }
+      try {
+        if (request.method === 'GET') {
+          const slugParam = url.searchParams.get('slug');
+          if (slugParam !== null) {
+            const slug = normalizeBlogSlug(slugParam);
+            const views = await d1.getBlogViews(slug);
+            return reply({ slug, views });
+          }
+          return reply({ counts: await d1.listBlogViews() });
+        }
+        if (request.method === 'POST') {
+          const body = (await readJsonBody(
+            request,
+            4096,
+            'Send a valid blog view payload.',
+          )) as { slug?: unknown };
+          const slug = normalizeBlogSlug(body?.slug);
+          const views = await d1.incrementBlogView(slug, Date.now());
+          return reply({ slug, views });
+        }
+        return reply({ error: 'method_not_allowed' }, 405);
+      } catch (error) {
+        const known = error instanceof AccessError;
+        return reply(
+          {
+            error: known ? error.code : 'unavailable',
+            message: known ? error.message : 'Blog view counter is temporarily unavailable.',
+          },
+          known ? error.status : 503,
+        );
+      }
+    }
     const hasFirestoreAdmin = !!(env.FIREBASE_PROJECT_ID && env.FIREBASE_SERVICE_ACCOUNT);
     const legacyUsage = async (uid: string): Promise<Usage | null> => {
       if (!hasFirestoreAdmin) return {};

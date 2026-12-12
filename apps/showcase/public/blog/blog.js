@@ -425,6 +425,97 @@
     });
   });
 
+  // Live persistent article read counts (local preview endpoint in dev, Cloudflare D1 worker in prod)
+  const isLocalHost =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+  const viewsEndpoint = isLocalHost
+    ? '/blog/views'
+    : 'https://anything-ai.aivideomaker.workers.dev/blog/views';
+  const viewNumberFormatter = new Intl.NumberFormat('en-US');
+
+  const extractBlogSlug = (hrefOrPath) =>
+    String(hrefOrPath || '')
+      .split('#')[0]
+      .split('?')[0]
+      .split('/')
+      .pop()
+      ?.replace(/\.html$/i, '')
+      .toLowerCase() || '';
+
+  const renderMetaViews = (metaEl, count) => {
+    if (!metaEl || typeof count !== 'number' || !Number.isFinite(count) || count < 0) return;
+    let viewsEl = metaEl.querySelector('.blog-views');
+    if (!viewsEl) {
+      viewsEl = document.createElement('span');
+      viewsEl.className = 'blog-views';
+      metaEl.appendChild(viewsEl);
+    }
+    viewsEl.textContent = `${viewNumberFormatter.format(count)} ${count === 1 ? 'view' : 'views'}`;
+  };
+
+  if (articleBody && articleWrap && document.visibilityState !== 'prerender') {
+    const slug = extractBlogSlug(window.location.pathname);
+    const articleMeta = document.querySelector('.article-header .blog-meta');
+    if (slug && slug !== 'index' && /^[a-z0-9][a-z0-9-]{1,120}$/.test(slug) && articleMeta) {
+      const sessionKey = `anything_blog_viewed_${slug}`;
+      let alreadyViewed = false;
+      try {
+        alreadyViewed = window.sessionStorage.getItem(sessionKey) === '1';
+      } catch {
+        alreadyViewed = false;
+      }
+
+      const loadArticleViews = async () => {
+        try {
+          const response = alreadyViewed
+            ? await fetch(`${viewsEndpoint}?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+            : await fetch(viewsEndpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug }),
+                keepalive: true,
+              });
+          if (!response.ok) return;
+          const payload = await response.json();
+          if (typeof payload?.views === 'number') {
+            renderMetaViews(articleMeta, payload.views);
+            if (!alreadyViewed) {
+              try {
+                window.sessionStorage.setItem(sessionKey, '1');
+              } catch {
+                // Ignore storage restriction errors in private sessions.
+              }
+            }
+          }
+        } catch {
+          // Non-fatal if offline or view service unreachable.
+        }
+      };
+      void loadArticleViews();
+    }
+  } else if (document.querySelector('.blog-grid') || document.querySelector('.blog-lead')) {
+    const hydrateIndexViews = async () => {
+      try {
+        const response = await fetch(viewsEndpoint, { cache: 'no-store' });
+        if (!response.ok) return;
+        const payload = await response.json();
+        const counts = payload?.counts;
+        if (!counts || typeof counts !== 'object') return;
+        document.querySelectorAll('.blog-lead, .blog-entry').forEach((card) => {
+          const link = card.querySelector('a.blog-cover[href], h2 a[href], h3 a[href]');
+          const meta = card.querySelector('.blog-meta');
+          if (!link || !meta) return;
+          const slug = extractBlogSlug(link.getAttribute('href'));
+          if (!slug) return;
+          renderMetaViews(meta, Number(counts[slug] || 0));
+        });
+      } catch {
+        // Non-fatal if offline or view service unreachable.
+      }
+    };
+    void hydrateIndexViews();
+  }
+
   // Smooth height animation for FAQ accordions
   document.querySelectorAll('.article-faq details').forEach((details) => {
     const summary = details.querySelector('summary');

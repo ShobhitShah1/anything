@@ -10,6 +10,19 @@ export type SyncEntry = {
 const MAX_SYNC_ENTRY_BYTES = 900_000;
 const MAX_SYNC_BATCH = 100;
 
+export function normalizeBlogSlug(raw: unknown): string {
+  if (typeof raw !== 'string')
+    throw new AccessError('invalid_request', 'Provide a valid blog article slug.', 400);
+  const slug = raw
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/\.html$/i, '')
+    .toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{1,120}$/.test(slug))
+    throw new AccessError('invalid_request', 'Invalid blog article slug.', 400);
+  return slug;
+}
+
 function rowToUsage(row: Record<string, unknown>): Usage {
   const pendingId = typeof row.pending_id === 'string' ? row.pending_id : '';
   const pendingUntil = Number(row.pending_until || 0);
@@ -74,7 +87,24 @@ export function d1Storage(db: D1Database) {
       .bind(uid)
       .first<Record<string, unknown>>();
     if (!row) return { usage: {}, exists: false, version: 0 };
-    return {
+    let blogViewsReady: Promise<void> | undefined;
+  async function ensureBlogViewsTable() {
+    if (!blogViewsReady) {
+      blogViewsReady = db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS blog_views (slug TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)',
+        )
+        .run()
+        .then(() => undefined)
+        .catch((error) => {
+          blogViewsReady = undefined;
+          throw error;
+        });
+    }
+    await blogViewsReady;
+  }
+
+  return {
       usage: rowToUsage(row),
       exists: true,
       version: Number(row.updated_at || 0),
@@ -126,6 +156,23 @@ export function d1Storage(db: D1Database) {
       await db.batch(statements.slice(offset, offset + MAX_SYNC_BATCH));
     }
     return cursor;
+  }
+
+  let blogViewsReady: Promise<void> | undefined;
+  async function ensureBlogViewsTable() {
+    if (!blogViewsReady) {
+      blogViewsReady = db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS blog_views (slug TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)',
+        )
+        .run()
+        .then(() => undefined)
+        .catch((error) => {
+          blogViewsReady = undefined;
+          throw error;
+        });
+    }
+    await blogViewsReady;
   }
 
   return {
@@ -194,7 +241,24 @@ export function d1Storage(db: D1Database) {
         .prepare('SELECT firestore_imported_at, last_attempt_at FROM sync_migrations WHERE uid = ?')
         .bind(uid)
         .first<{ firestore_imported_at: number; last_attempt_at: number }>();
-      return {
+      let blogViewsReady: Promise<void> | undefined;
+  async function ensureBlogViewsTable() {
+    if (!blogViewsReady) {
+      blogViewsReady = db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS blog_views (slug TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)',
+        )
+        .run()
+        .then(() => undefined)
+        .catch((error) => {
+          blogViewsReady = undefined;
+          throw error;
+        });
+    }
+    await blogViewsReady;
+  }
+
+  return {
         importedAt: Number(row?.firestore_imported_at || 0),
         lastAttemptAt: Number(row?.last_attempt_at || 0),
       };
@@ -246,7 +310,24 @@ export function d1Storage(db: D1Database) {
         data: row.deleted === 1 || !row.data_json ? null : (JSON.parse(row.data_json) as Record<string, unknown>),
       }));
       const cursor = page.length ? Number(page[page.length - 1].updated_at) : since;
-      return { entries, cursor, hasMore };
+      let blogViewsReady: Promise<void> | undefined;
+  async function ensureBlogViewsTable() {
+    if (!blogViewsReady) {
+      blogViewsReady = db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS blog_views (slug TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)',
+        )
+        .run()
+        .then(() => undefined)
+        .catch((error) => {
+          blogViewsReady = undefined;
+          throw error;
+        });
+    }
+    await blogViewsReady;
+  }
+
+  return { entries, cursor, hasMore };
     },
     async upsertSyncEntries(uid: string, entries: SyncEntry[]) {
       return writeSyncBatch(
@@ -276,6 +357,35 @@ export function d1Storage(db: D1Database) {
         data: row.data_json ? (JSON.parse(row.data_json) as Record<string, unknown>) : {},
         updatedAt: Number(row.updated_at || 0),
       }));
+    },
+    async listBlogViews(): Promise<Record<string, number>> {
+      await ensureBlogViewsTable();
+      const result = await db
+        .prepare('SELECT slug, views FROM blog_views')
+        .all<{ slug: string; views: number }>();
+      const counts: Record<string, number> = {};
+      for (const row of result.results || []) {
+        if (row.slug) counts[row.slug] = Number(row.views || 0);
+      }
+      return counts;
+    },
+    async getBlogViews(slug: string): Promise<number> {
+      await ensureBlogViewsTable();
+      const row = await db
+        .prepare('SELECT views FROM blog_views WHERE slug = ?')
+        .bind(slug)
+        .first<{ views: number }>();
+      return Number(row?.views || 0);
+    },
+    async incrementBlogView(slug: string, now = Date.now()): Promise<number> {
+      await ensureBlogViewsTable();
+      const row = await db
+        .prepare(
+          'INSERT INTO blog_views (slug, views, updated_at) VALUES (?, 1, ?) ON CONFLICT(slug) DO UPDATE SET views = blog_views.views + 1, updated_at = excluded.updated_at RETURNING views',
+        )
+        .bind(slug, now)
+        .first<{ views: number }>();
+      return Number(row?.views || 0);
     },
   };
 }

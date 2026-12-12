@@ -440,9 +440,27 @@ function createMemoryD1() {
   const aiUsage = new Map();
   const entries = new Map();
   const migrations = new Map();
+  const blogViews = new Map();
 
   const statement = (sql, params = []) => {
     const exec = () => {
+      if (sql.startsWith('CREATE TABLE IF NOT EXISTS blog_views')) {
+        return { changes: 0 };
+      }
+      if (sql.startsWith('SELECT slug, views FROM blog_views')) {
+        return { results: [...blogViews.values()].map(({ slug, views }) => ({ slug, views })) };
+      }
+      if (sql.startsWith('SELECT views FROM blog_views WHERE slug = ?')) {
+        const row = blogViews.get(params[0]);
+        return { first: row ? { views: row.views } : null };
+      }
+      if (sql.startsWith('INSERT INTO blog_views')) {
+        const [slug, updated_at] = params;
+        const existing = blogViews.get(slug);
+        const views = (existing?.views ?? 0) + 1;
+        blogViews.set(slug, { slug, views, updated_at });
+        return { first: { views }, changes: 1 };
+      }
       if (sql.startsWith('SELECT free_used, paid_used')) {
         const row = aiUsage.get(params[0]);
         return { first: row ? { ...row } : null, results: row ? [{ ...row }] : [] };
@@ -853,4 +871,91 @@ test('recovered Firestore saves merge into D1 without overwriting newer D1 edits
   await runWithD1(request('status'));
   await runWithD1(request('status'));
   assert.equal(usageReads, 1);
+});
+
+test('/blog/views increments, lists, and validates public article view counts in D1', async () => {
+  const db = createMemoryD1();
+  const runViews = async (req) => {
+    const response = await worker.fetch(
+      req,
+      { ...env, DB: db, APP_ORIGINS: 'https://anything.universallabs.space' },
+      { waitUntil: () => {} },
+    );
+    return { response, data: await response.json() };
+  };
+
+  const preflight = await worker.fetch(
+    new Request('https://example.com/blog/views', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://anything.universallabs.space' },
+    }),
+    { ...env, DB: db, APP_ORIGINS: 'https://anything.universallabs.space' },
+    { waitUntil: () => {} },
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(
+    preflight.headers.get('Access-Control-Allow-Origin'),
+    'https://anything.universallabs.space',
+  );
+
+  const firstHit = await runViews(
+    new Request('https://example.com/blog/views', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://anything.universallabs.space',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ slug: 'attention-residue-and-context-switching-research.html' }),
+    }),
+  );
+  assert.equal(firstHit.response.status, 200);
+  assert.deepEqual(firstHit.data, {
+    slug: 'attention-residue-and-context-switching-research',
+    views: 1,
+  });
+
+  const secondHit = await runViews(
+    new Request('https://example.com/blog/views', {
+      method: 'POST',
+      headers: {
+        Origin: 'http://127.0.0.1:5182',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ slug: 'attention-residue-and-context-switching-research' }),
+    }),
+  );
+  assert.equal(secondHit.response.status, 200);
+  assert.equal(
+    secondHit.response.headers.get('Access-Control-Allow-Origin'),
+    'http://127.0.0.1:5182',
+  );
+  assert.equal(secondHit.data.views, 2);
+
+  const single = await runViews(
+    new Request(
+      'https://example.com/blog/views?slug=attention-residue-and-context-switching-research',
+      { method: 'GET' },
+    ),
+  );
+  assert.equal(single.response.status, 200);
+  assert.deepEqual(single.data, {
+    slug: 'attention-residue-and-context-switching-research',
+    views: 2,
+  });
+
+  const all = await runViews(new Request('https://example.com/blog/views', { method: 'GET' }));
+  assert.equal(all.response.status, 200);
+  assert.deepEqual(all.data, {
+    counts: { 'attention-residue-and-context-switching-research': 2 },
+  });
+
+  const invalid = await runViews(
+    new Request('https://example.com/blog/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: '../secret' }),
+    }),
+  );
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.error, 'invalid_request');
 });
