@@ -12,22 +12,22 @@
     "sourceCode": "https://github.com/ShobhitShah1/anything"
   },
   "operator": {
-    "legalName": "",
-    "country": "",
+    "legalName": "Universal Labs",
+    "country": "India",
     "postalAddress": "",
-    "supportEmail": "",
-    "privacyEmail": ""
+    "supportEmail": "everyspendapp@gmail.com",
+    "privacyEmail": "everyspendapp@gmail.com"
   },
   "legal": {
-    "publicationReady": false,
-    "effectiveDate": "2026-10-27",
-    "minimumAge": null,
-    "accountDeletionRequestsEnabled": false,
-    "retentionDetails": "Retention periods, backup expiry and deletion procedures must be confirmed by the operator before public release.",
-    "internationalTransferDetails": "Service providers may process information outside your country. The operator must confirm applicable transfer safeguards before public release.",
-    "legalBases": "The operator must confirm the lawful bases for account services, optional AI, billing, security and support for the jurisdictions served.",
-    "disputeJurisdiction": "",
-    "rightsContactInstructions": "Contact the operator to request access, correction, export or deletion, subject to applicable law and identity verification."
+    "publicationReady": true,
+    "effectiveDate": "2026-12-13",
+    "minimumAge": 13,
+    "accountDeletionRequestsEnabled": true,
+    "retentionDetails": "Local saves remain on your device until you remove them or clear app/browser data. Cloud-synced saves stay in your account while active and are deleted when you remove items or complete account deletion; AI quota counters and entitlement checks are retained only as needed to prevent abuse and fulfill billing or legal obligations.",
+    "internationalTransferDetails": "Cloudflare, Google/Firebase, Groq, and RevenueCat may process data on servers outside India. Transfers are protected with TLS encryption in transit and handled under each provider's published security and data-processing terms.",
+    "legalBases": "We process account, sync, billing, and requested AI inputs to provide the features you enable, maintain service security and quota integrity, comply with legal and billing obligations, and honor optional device permissions based on your consent.",
+    "disputeJurisdiction": "India",
+    "rightsContactInstructions": "Email everyspendapp@gmail.com from your Anything account email to request access, correction, export, or deletion of associated cloud records, subject to applicable law and identity verification."
   },
   "pages": {
     "privacy": {
@@ -38,7 +38,7 @@
           "title": "The short version",
           "paragraphs": [
             "You can keep a local collection without signing in. Optional cloud sync, AI, dictation and purchases involve service providers. Masked secret fields are not encryption; avoid storing credentials or highly sensitive information.",
-            "This showcase has no advertising pixels or analytics scripts added by us. Its hosting provider receives ordinary network information, such as IP address and browser information, to serve and protect the site. The Anything app uses local storage and provider SDKs for its features."
+            "This showcase has no advertising pixels or third-party behavioral analytics. Its hosting provider receives ordinary network information, such as IP address and browser information, to serve and protect the site, and blog articles store an anonymous per-page view count (article slug and aggregate count) in Cloudflare D1 without cookies or user tracking. The Anything app uses local storage and provider SDKs for its features."
           ]
         },
         {
@@ -94,8 +94,8 @@
         {
           "title": "Children and changes",
           "paragraphs": [
-            "Anything is a general-purpose collection tool and is not designed to solicit personal information from children. The operator must confirm the age requirements and consent process for the markets served before public release. Contact the operator if you believe a child's data has been submitted without appropriate consent.",
-            "Material changes to this notice will be reflected in its effective date. The operator is responsible for providing any additional notice or consent required by applicable law."
+            "Anything is a general-purpose collection tool and is not directed to children under 13 (or a higher minimum age where required by local law). Contact everyspendapp@gmail.com if you believe a child's personal data has been submitted without appropriate consent.",
+            "Material changes to this notice will be reflected in its effective date at the top of this page."
           ]
         }
       ]
@@ -177,7 +177,7 @@
         {
           "title": "Ending use & contacting the operator",
           "paragraphs": [
-            "You can stop using Anything at any time. Export content before deleting local saves. Account and associated-data requests follow the deletion guide. Any governing law or dispute details must be supplied by the operator for the markets served; mandatory local consumer rights continue to apply."
+            "You can stop using Anything at any time. Export content before deleting local saves. Account and associated-data deletion follows the deletion guide below. These terms are governed by the laws of India, while mandatory local consumer protections in your jurisdiction continue to apply."
           ],
           "link": {
             "label": "Data and account deletion",
@@ -205,8 +205,8 @@
         {
           "title": "3. Request account and associated-data deletion",
           "paragraphs": [
-            "In versions with an Account & data deletion entry, you can open this page from Settings under Privacy & data. The request option on this page is available once the operator has enabled and verified it.",
-            "Once the operator enables requests below, send a request from the email associated with your Anything account. Do not send a password, payment-card number, ID document or private key. The operator may need to verify account ownership before deleting Firebase identity and associated cloud records. Subscription and provider records may have separate retention obligations."
+            "Use the deletion request action below—or Settings → Account & Data Deletion inside supported builds—to request permanent removal of your Firebase identity and synced cloud collection records.",
+            "Send your request to everyspendapp@gmail.com from the email address signed into your Anything account. Do not send passwords, payment-card numbers, ID documents, or private keys. After confirming account ownership, Universal Labs will remove your Firebase account and synced collection records, while store billing or tax records required under provider or legal obligations may remain retained separately."
           ]
         },
         {
