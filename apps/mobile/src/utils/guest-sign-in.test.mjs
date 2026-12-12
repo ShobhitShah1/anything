@@ -46,6 +46,7 @@ test('home shows the upgrade chip only when free, and a gold portrait ring and c
       Crown: 'Crown',
       UserRound: 'UserRound',
       PlusCard: 'PlusCard',
+      compactProWidth: 76,
       Animated: { View: 'AnimatedView' },
     });
 
@@ -68,7 +69,7 @@ test('home shows the upgrade chip only when free, and a gold portrait ring and c
   }
 });
 
-function setup(file, prompt = 'pro', signedIn = false) {
+function setup(file, prompt = 'pro', signedIn = false, { focused = true, reduced = false } = {}) {
   const source = ts.transpileModule(
     readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } },
@@ -93,15 +94,29 @@ function setup(file, prompt = 'pro', signedIn = false) {
     exports,
     require(name) {
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (name === 'react-native') return { Text: 'Text', View: 'View', Pressable: 'Pressable' };
+      if (name === 'react-native')
+        return {
+          Text: 'Text',
+          View: 'View',
+          Pressable: 'Pressable',
+          StyleSheet: { create: (styles) => styles, absoluteFill: {} },
+        };
       if (name === './bottom-sheet') return { BottomSheet: 'BottomSheet' };
       if (name === 'expo-router') return { router: { push: (path) => routes.push(path) } };
+      if (name === 'expo-router/react-navigation') return { useIsFocused: () => focused };
+      if (name === 'react-native-reanimated')
+        return {
+          __esModule: true,
+          default: { Text: 'AnimatedText' },
+          useReducedMotion: () => reduced,
+        };
       if (name === 'react-native-safe-area-context')
         return { useSafeAreaInsets: () => ({ bottom: 20 }) };
       if (name === '../state/collection') return { useCollection: () => state };
       if (name === '../services/auth') return { auth };
       if (name === './ui') return { Action: 'Action' };
       if (name === '../theme') return { fonts: {}, type: { title: {} } };
+      if (name === '../utils/haptics') return { haptic: { tap: () => {} } };
 
       return {};
     },
@@ -152,6 +167,42 @@ test('active profile replaces upgrade labels with Pro and membership management'
   assert.ok(ui.nodes(full).some((node) => node.props.children === 'Manage membership'));
   compact.props.onPress();
   assert.deepEqual(ui.routes, ['/subscription']);
+});
+
+test('the compact upgrade rotates benefits visually and keeps the accessible label stable', () => {
+  for (const options of [{}, { reduced: true }, { focused: false }]) {
+    const ui = setup('plus-card', null, true, options);
+    const button = ui.exports.PlusCard({ compact: true });
+    const label = ui.nodes(button).find(({ type }) => type?.name === 'ProLabel');
+    const slot = label.type(label.props);
+    const texts = ui.nodes(slot).filter(({ type }) => type === 'Text' || type === 'AnimatedText');
+
+    assert.match(button.props.accessibilityLabel, /ad-free browsing/);
+    assert.equal(slot.props.accessibilityElementsHidden, true);
+    assert.deepEqual(
+      texts.map(({ props }) => props.children),
+      options.reduced || options.focused === false
+        ? ['Go Pro']
+        : ['Go Pro', 'Explore AI', 'Ad-free'],
+    );
+    assert.ok(
+      texts.every(
+        ({ props }) =>
+          props.numberOfLines === 1 &&
+          props.adjustsFontSizeToFit === true &&
+          props.minimumFontScale === 0.65 &&
+          props.ellipsizeMode === 'tail',
+      ),
+    );
+  }
+
+  const ui = setup('plus-card', null, true);
+  const pill = ui
+    .nodes(ui.exports.PlusCard({ compact: true }))
+    .find((node) => node.type === 'View' && node.props.style?.height === 34);
+
+  assert.equal(pill.props.style.width, ui.exports.compactProWidth);
+  assert.equal(pill.props.style.paddingHorizontal, 7);
 });
 
 test('cancelled login stays on the prompt; successful Pro login opens membership', async () => {

@@ -51,6 +51,13 @@ test('Test Store key is used only in development; release requires the correct s
   assert.throws(() => billingKey('web', true, {}));
 });
 
+test('the native purchases SDK loads from the main bundle without fetching a JavaScript chunk', () => {
+  const client = readFileSync(new URL('../services/billing.ts', import.meta.url), 'utf8');
+
+  assert.match(client, /^import Purchases from 'react-native-purchases';$/m);
+  assert.doesNotMatch(client, /import\(['"]react-native-purchases['"]\)/);
+});
+
 test('canceled and pending purchases never claim to unlock access', () => {
   assert.equal(billingError({ code: '1' }), '');
   assert.equal(billingError({ userCancelled: true }), '');

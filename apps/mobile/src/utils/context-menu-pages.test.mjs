@@ -23,6 +23,7 @@ function menu(reduced = false) {
   const states = [],
     refs = [],
     effects = [],
+    frames = [],
     shared = [],
     exports = {};
   let stateIndex = 0,
@@ -44,6 +45,7 @@ function menu(reduced = false) {
     exports,
     setTimeout: () => 0,
     clearTimeout: () => {},
+    requestAnimationFrame: (frame) => frames.push(frame),
     require(name) {
       if (name === 'react')
         return {
@@ -95,7 +97,11 @@ function menu(reduced = false) {
               },
             });
           },
-          withTiming: (value) => value,
+          withTiming: (value, _, finished) => {
+            finished?.(true);
+
+            return value;
+          },
           withSpring: (value, _, finished) => {
             finished?.(true);
 
@@ -151,8 +157,10 @@ function menu(reduced = false) {
       row: (label) => nodes.find((node) => node.props?.label === label),
       viewport: styles.find((style) => 'height' in style && !('width' in style)),
       preview: styles.find((style) => style.transform?.length === 3),
+      lifted: liftedId.value,
       readyCalls,
       flushEffects: () => effects.forEach((effect) => effect()),
+      flushFrame: () => frames.splice(0).forEach((frame) => frame()),
     };
   };
 }
@@ -188,7 +196,7 @@ test('closing before the modal shows prevents late readiness from lifting the so
   assert.equal(render().readyCalls, 0);
 });
 
-test('preview keeps its layout and shares source visibility, and dismissal hides the native modal', () => {
+test('closing reveals the source before removing the landed preview and native modal', () => {
   for (const reduced of [false, true]) {
     for (const ready of [false, true]) {
       for (let cycle = 0; cycle < 3; cycle++) {
@@ -210,6 +218,14 @@ test('preview keeps its layout and shares source visibility, and dismissal hides
 
         assert.equal(modal.props.visible, true);
         modal.props.onRequestClose();
+
+        const landed = render();
+        assert.equal(landed.lifted, null);
+        assert.equal(landed.preview.opacity, 1);
+        assert.equal(landed.nodes.find((node) => node.type === 'Modal').props.visible, true);
+        landed.flushFrame();
+        assert.equal(render().preview.opacity, 1);
+        landed.flushFrame();
 
         const closed = render();
 

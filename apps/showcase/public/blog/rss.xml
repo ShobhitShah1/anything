@@ -7,6 +7,76 @@
     <language>en-us</language>
     <atom:link href="https://anything.universallabs.space/about/blog/rss.xml" rel="self" type="application/rss+xml" />
     <item>
+      <title>Download Anything for Android: Save Links, Notes &amp; Screenshots From Any App</title>
+      <link>https://anything.universallabs.space/about/blog/anything-android-app-download-google-play.html</link>
+      <guid>https://anything.universallabs.space/about/blog/anything-android-app-download-google-play.html</guid>
+      <pubDate>Sat, 12 Dec 2026 17:00:00 +0000</pubDate>
+      <description>Official Google Play download guide for Anything: Notes &amp; Bookmarks on Android, covering share-sheet capture, radial folder wheel, voice dictation, and offline JSON backups.</description>
+    </item>
+    <item>
+      <title>Attention Residue: Why a 5-Second Link Check Costs 23 Minutes of Focus</title>
+      <link>https://anything.universallabs.space/about/blog/attention-residue-and-context-switching-research.html</link>
+      <guid>https://anything.universallabs.space/about/blog/attention-residue-and-context-switching-research.html</guid>
+      <pubDate>Sat, 12 Dec 2026 16:30:00 +0000</pubDate>
+      <description>How Sophie Leroy's attention residue research and Gloria Mark's UC Irvine interruption studies explain fragmented focus—and how Ready-to-Resume offloading restores deep concentration.</description>
+    </item>
+    <item>
+      <title>The Google Effect: Why You Remember Where You Saved It, Not What It Said</title>
+      <link>https://anything.universallabs.space/about/blog/google-effect-transactive-memory-personal-library.html</link>
+      <guid>https://anything.universallabs.space/about/blog/google-effect-transactive-memory-personal-library.html</guid>
+      <pubDate>Sat, 12 Dec 2026 16:00:00 +0000</pubDate>
+      <description>What Sparrow, Liu, and Wegner's 2011 Science study on transactive memory reveals about cognitive offloading and spatial retrieval.</description>
+    </item>
+    <item>
+      <title>Why Highlighting Fails: The Cognitive Science of Remembering What You Read</title>
+      <link>https://anything.universallabs.space/about/blog/active-recall-vs-highlighting-reading-retention.html</link>
+      <guid>https://anything.universallabs.space/about/blog/active-recall-vs-highlighting-reading-retention.html</guid>
+      <pubDate>Sat, 12 Dec 2026 15:30:00 +0000</pubDate>
+      <description>John Dunlosky (2013) and Roediger &amp; Karpicke (2006) on passive highlighting, the illusion of competence, and the 3-sentence close-the-tab summary.</description>
+    </item>
+    <item>
+      <title>The Synthesis Matrix Method: How Researchers Turn 30 Papers Into One Clear Argument</title>
+      <link>https://anything.universallabs.space/about/blog/research-library-students-sources-citations-android.html</link>
+      <guid>https://anything.universallabs.space/about/blog/research-library-students-sources-citations-android.html</guid>
+      <pubDate>Sat, 12 Dec 2026 15:00:00 +0000</pubDate>
+      <description>How to build a literature review synthesis matrix with Open Loop columns grounded in Bluma Zeigarnik's cognitive tension research.</description>
+    </item>
+    <item>
+      <title>Bottom-Up Writing: How Niklas Luhmann Turned Scattered Notes Into 70 Books</title>
+      <link>https://anything.universallabs.space/about/blog/zettelkasten-bottom-up-writing-from-research.html</link>
+      <guid>https://anything.universallabs.space/about/blog/zettelkasten-bottom-up-writing-from-research.html</guid>
+      <pubDate>Sat, 12 Dec 2026 14:30:00 +0000</pubDate>
+      <description>Niklas Luhmann's Zettelkasten slip-box workflow: separating fleeting notes, literature comprehension, and atomic evergreen notes for bottom-up drafting.</description>
+    </item>
+    <item>
+      <title>The Smartphone “Brain Drain”: Why Even a Silent Phone Cuts Cognitive Capacity</title>
+      <link>https://anything.universallabs.space/about/blog/smartphone-brain-drain-deep-focus-study.html</link>
+      <guid>https://anything.universallabs.space/about/blog/smartphone-brain-drain-deep-focus-study.html</guid>
+      <pubDate>Sat, 12 Dec 2026 14:00:00 +0000</pubDate>
+      <description>Adrian Ward's UT Austin experiments (~800 users) showing how smartphone proximity lowers working memory—and how to separate field capture from desk focus.</description>
+    </item>
+    <item>
+      <title>The Three-Pass Method: How to Read Dense Papers &amp; Specs Without Burnout</title>
+      <link>https://anything.universallabs.space/about/blog/how-to-read-dense-technical-papers-and-docs.html</link>
+      <guid>https://anything.universallabs.space/about/blog/how-to-read-dense-technical-papers-and-docs.html</guid>
+      <pubDate>Sat, 12 Dec 2026 13:30:00 +0000</pubDate>
+      <description>S. Keshav's three-pass paper reading approach and 5 C's framework for triaging research papers and technical specs efficiently.</description>
+    </item>
+    <item>
+      <title>Capture, Triage, Synthesis: A 15-Minute Daily Habit for Information Overload</title>
+      <link>https://anything.universallabs.space/about/blog/capture-triage-synthesis-daily-research-habit.html</link>
+      <guid>https://anything.universallabs.space/about/blog/capture-triage-synthesis-daily-research-habit.html</guid>
+      <pubDate>Sat, 12 Dec 2026 13:00:00 +0000</pubDate>
+      <description>A daily workflow separating frictionless capture, 10-minute evening triage, and weekly creative synthesis.</description>
+    </item>
+    <item>
+      <title>The Fan Effect in Your Bookmarks: Why Bloated Archives Slow Retrieval</title>
+      <link>https://anything.universallabs.space/about/blog/digital-declutter-personal-knowledge-audit.html</link>
+      <guid>https://anything.universallabs.space/about/blog/digital-declutter-personal-knowledge-audit.html</guid>
+      <pubDate>Sat, 12 Dec 2026 12:30:00 +0000</pubDate>
+      <description>John R. Anderson's 1974 Fan Effect and Gabriel Radvansky's situation models—plus a 20-minute quarterly archive audit.</description>
+    </item>
+    <item>
       <title>Raindrop.io vs mymind vs Google Keep vs Anything: Picking a Calm Link &amp; Note App</title>
       <link>https://anything.universallabs.space/about/blog/raindrop-mymind-google-keep-alternative-android.html</link>
       <guid>https://anything.universallabs.space/about/blog/raindrop-mymind-google-keep-alternative-android.html</guid>

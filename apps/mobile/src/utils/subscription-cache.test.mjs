@@ -10,7 +10,7 @@ const source = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
-function setup() {
+function setup({ offeringsError, active = false } = {}) {
   const auth = { currentUser: { uid: 'one' } };
   const exports = {};
   const requests = [];
@@ -31,11 +31,15 @@ function setup() {
       if (name === './billing')
         return {
           billingClient: async () => ({
-            getOfferings: async () => ({ current: { availablePackages: [product] } }),
+            getOfferings: async () => {
+              if (offeringsError) throw offeringsError;
+
+              return { current: { availablePackages: [product] } };
+            },
             getCustomerInfo: async () => ({ entitlements: { active: {} } }),
           }),
         };
-      if (name === '../utils/billing-config') return { hasPro: () => false };
+      if (name === '../utils/billing-config') return { hasPro: () => active };
       if (name === '../utils/subscription-plans') return { subscriptionPlans };
       throw new Error(name);
     },
@@ -65,6 +69,22 @@ test('store plans are available while AI usage is pending or unavailable', async
 
   assert.equal(usage.status, 'rejected');
   assert.equal(cache.subscriptionSnapshot('one').access.remaining, 3);
+});
+
+test('an offerings failure preserves the store customer and last loaded plans', async () => {
+  const offeringsError = new Error('Store products unavailable');
+  const cache = setup({ offeringsError, active: true });
+  cache.rememberSubscription('one', { access: null, customer: null, plans: [cache.product] });
+  const request = cache.loadSubscription('one');
+  const result = await request.billing;
+
+  assert.equal(result.offerings, null);
+  assert.equal(result.offeringsError, offeringsError);
+  assert.equal(result.active, true);
+  cache.requests[0].resolve({ paid: true, remaining: 100 });
+  await request.settled;
+  assert.equal(cache.subscriptionSnapshot('one').customer, result.customer);
+  assert.equal(cache.subscriptionSnapshot('one').plans[0], cache.product);
 });
 
 test('late responses from another account cannot replace the signed-in account snapshot', async () => {

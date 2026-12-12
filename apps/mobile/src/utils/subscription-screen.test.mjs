@@ -19,6 +19,8 @@ const source = ts.transpileModule(
 function render({
   loading = false,
   working = false,
+  error = '',
+  notice = '',
   openPolicy = () => {},
   development = false,
   preview = false,
@@ -59,8 +61,22 @@ function render({
             const index = stateIndex++;
 
             return [
-              index === 4 ? loading : index === 5 ? working : initial,
-              index === 4 ? setLoading : () => {},
+              index === 4
+                ? loading
+                : index === 5
+                  ? working
+                  : index === 7
+                    ? error
+                    : index === 8
+                      ? notice
+                      : initial,
+              index === 4
+                ? setLoading
+                : index === 7
+                  ? setError
+                  : index === 8
+                    ? setNotice
+                    : () => {},
             ];
           },
         };
@@ -93,8 +109,6 @@ function render({
             busy: false,
             devPro: preview,
             setDevPro: () => {},
-            setError,
-            setNotice,
           }),
         };
       if (name === '../services/subscription')
@@ -214,6 +228,7 @@ test('development preview shows the subscribed layout without exposing a checkou
     ),
   );
   assert.ok(!nodes.some(({ node }) => node.props.accessibilityRole === 'radio'));
+  assert.ok(nodes.some(({ node }) => node.props.children === 'Ad-free browsing included'));
   assert.ok(
     nodes.find(({ node }) => node.props.accessibilityLabel === 'Restore purchases').node.props
       .disabled,
@@ -245,6 +260,7 @@ test('purchase screen shows the allowance and selectable plans without a fabrica
   assert.ok(texts.includes('A space for'));
   assert.ok(nodes.some(({ node }) => node.type === 'Artwork'));
   assert.ok(texts.includes('AI responses'));
+  assert.ok(texts.includes('Ad-free browsing'));
   assert.ok(!texts.includes('A draft with Pro · example'));
   assert.ok(!texts.includes('Write & refine'));
 
@@ -294,4 +310,22 @@ test('retrying unavailable plans sets loading even when cached customer exists',
     { uid: 'one', retryBilling: true },
   ]);
   assert.equal(loadingUpdates[0], true);
+});
+
+test('plan-loading failures and purchase feedback are visible on the membership page', () => {
+  const error = 'The store connection failed. Try again.';
+  const unavailable = render({ plans: [], error });
+  assert.ok(unavailable.some(({ node }) => node.type === 'Text' && node.props.children === error));
+  assert.ok(
+    unavailable.some(({ node }) => node.props.accessibilityLabel === 'Retry loading plans'),
+  );
+
+  const notice = 'Confirming your membership…';
+  const pending = render({ notice });
+  assert.ok(
+    pending.some(
+      ({ node }) =>
+        node.props.children === notice && node.props.accessibilityLiveRegion === 'polite',
+    ),
+  );
 });

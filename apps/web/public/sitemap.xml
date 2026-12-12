@@ -11,12 +11,16 @@
   </url>
   <url>
     <loc>https://anything.universallabs.space/about/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://anything.universallabs.space/about/assets/web-collection-b98342b550da.jpg</image:loc>
       <image:title>Anything web collection preview</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/assets/mobile-home.png</image:loc>
+      <image:title>Anything Android app collection view</image:title>
     </image:image>
   </url>
   <url>
@@ -159,6 +163,106 @@
     <image:image>
       <image:loc>https://anything.universallabs.space/about/blog/assets/blog-folders-tags.webp</image:loc>
       <image:title>Folders, tags, or pins? How to organize bookmarks so you find them</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/anything-android-app-download-google-play.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-android-download.webp</image:loc>
+      <image:title>Download Anything for Android on Google Play</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/attention-residue-and-context-switching-research.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-cross-sync.webp</image:loc>
+      <image:title>Attention residue: why a 5-second check costs 23 minutes of focus</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/google-effect-transactive-memory-personal-library.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-offline-vault.webp</image:loc>
+      <image:title>The Google Effect: why you remember where you saved it, not what it said</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/active-recall-vs-highlighting-reading-retention.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-radial-wheel.webp</image:loc>
+      <image:title>Why highlighting fails: the cognitive science of remembering what you read</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/research-library-students-sources-citations-android.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-research-library.webp</image:loc>
+      <image:title>The synthesis matrix: turning 30 papers into one clear argument</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/zettelkasten-bottom-up-writing-from-research.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-video-archive.webp</image:loc>
+      <image:title>Bottom-up writing: how Niklas Luhmann turned scattered notes into 70 books</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/smartphone-brain-drain-deep-focus-study.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-android-roundup.webp</image:loc>
+      <image:title>The smartphone brain drain: why even a silent phone cuts focus</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/how-to-read-dense-technical-papers-and-docs.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-travel-recipes.webp</image:loc>
+      <image:title>The three-pass method: how to read dense papers and specs without burnout</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/capture-triage-synthesis-daily-research-habit.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-quick-inbox.webp</image:loc>
+      <image:title>Capture, triage, synthesis: a 15-minute daily habit for information overload</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://anything.universallabs.space/about/blog/digital-declutter-personal-knowledge-audit.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://anything.universallabs.space/about/blog/assets/blog-chrome-cleanup.webp</image:loc>
+      <image:title>The fan effect: why bloated bookmark archives slow recall</image:title>
     </image:image>
   </url>
 </urlset>
