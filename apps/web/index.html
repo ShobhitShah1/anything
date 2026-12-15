@@ -32,6 +32,12 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=folded-a-1" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="canonical" href="https://anything.universallabs.space/" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Anything Journal RSS Feed"
+      href="https://anything.universallabs.space/about/blog/rss.xml"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="robots"
@@ -104,7 +110,27 @@
     />
   </head>
   <body class="antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width: 680px; margin: 64px auto; padding: 0 24px; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1>Anything — Save links, notes, images &amp; bookmarks</h1>
+        <p>
+          Anything is a calm, local-first bookmark manager, link saver, and notes app for Android
+          and the web. Save web links, X posts, Reddit threads, Instagram posts, images,
+          checklists, Markdown notes, and code snippets in one searchable collection—no account
+          required to start.
+        </p>
+        <nav aria-label="Explore Anything">
+          <ul>
+            <li><a href="/about/">About Anything (Features &amp; Android App)</a></li>
+            <li><a href="/about/blog/">Journal &amp; Guides</a></li>
+            <li><a href="/about/blog/pocket-alternative-calm-bookmark-manager">Pocket Alternative: Calm Bookmark Manager</a></li>
+            <li><a href="/about/blog/anything-android-app-download-google-play">Download Anything for Android on Google Play</a></li>
+            <li><a href="/about/privacy">Privacy Policy</a></li>
+            <li><a href="/about/terms">Terms &amp; Conditions</a></li>
+          </ul>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

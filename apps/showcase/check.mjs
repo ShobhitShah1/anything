@@ -59,11 +59,36 @@ for (const fullPath of await listHtmlFiles(root)) {
   const html = await readFile(fullPath, 'utf8');
   assert.match(html, /<title>/);
   assert.match(html, /name="viewport"/);
+  const canonicalMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i);
+  if (canonicalMatch) {
+    assert.ok(
+      !canonicalMatch[1].endsWith('.html'),
+      `${fullPath}: canonical URL should use extensionless Pretty URL: ${canonicalMatch[1]}`,
+    );
+  }
   for (const [, reference] of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
     if (/^(https?:|mailto:|data:)/.test(reference)) continue;
-    const path = resolve(dirname(fullPath), reference.split(/[?#]/)[0]);
+    const cleanRef = reference.split(/[?#]/)[0];
+    let targetPath;
+    if (cleanRef === '/') continue;
+    if (cleanRef.startsWith('/about/')) {
+      targetPath = resolve(root, cleanRef.slice('/about/'.length) || '.');
+    } else if (cleanRef.startsWith('/')) {
+      continue;
+    } else {
+      targetPath = resolve(dirname(fullPath), cleanRef);
+    }
+    const exists = async (p) => {
+      try {
+        const info = await stat(p);
+        return info.isFile() || info.isDirectory();
+      } catch {
+        return false;
+      }
+    };
+
     assert.ok(
-      (await stat(path)).isFile() || (await stat(path)).isDirectory(),
+      (await exists(targetPath)) || (await exists(`${targetPath}.html`)),
       `${fullPath}: missing ${reference}`,
     );
   }

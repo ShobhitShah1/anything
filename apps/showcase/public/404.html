@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, follow" />
+    <meta name="theme-color" content="#101011" />
+    <title>Page not found — Anything</title>
+    <link rel="icon" type="image/png" href="/about/assets/icon.png?v=folded-a-1" />
+    <link rel="stylesheet" href="/about/site.css" />
+    <style>
+      body {
+        background: #101011;
+        color: #f0eee6;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      .not-found-main {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 48px 24px 80px;
+        text-align: center;
+      }
+      .not-found-box {
+        max-width: 480px;
+      }
+      .not-found-box h1 {
+        margin: 10px 0 14px;
+        font-size: clamp(34px, 5vw, 52px);
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+        font-weight: 500;
+      }
+      .not-found-box p {
+        margin: 0 0 26px;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #c4c3bc;
+      }
+      .not-found-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px 22px;
+        font-size: 14px;
+      }
+      .not-found-links a {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        text-decoration-color: #625d50;
+      }
+      .not-found-links a:hover {
+        color: #fff;
+        text-decoration-color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/about/" aria-label="Anything home"
+        ><span class="site-symbol" aria-hidden="true"></span>anything.</a
+      >
+      <nav aria-label="Main">
+        <a href="/about/#collection">Collection</a>
+        <a href="/about/#anywhere">Android</a>
+        <a href="/about/blog/">Blog</a>
+      </nav>
+    </header>
+    <main class="not-found-main">
+      <div class="not-found-box">
+        <p class="eyebrow">404 — Page not found</p>
+        <h1>Nothing lives at this address.</h1>
+        <p>
+          That page or guide may have moved. You can head back to the Anything overview, browse the
+          journal, or launch the web app.
+        </p>
+        <nav class="not-found-links" aria-label="Recovery navigation">
+          <a href="/about/">About Anything</a>
+          <a href="/about/blog/">Journal &amp; Guides</a>
+          <a href="/">Open web app</a>
+        </nav>
+      </div>
+    </main>
+  </body>
+</html>

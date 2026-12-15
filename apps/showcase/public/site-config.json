@@ -88,7 +88,7 @@
           ],
           "link": {
             "label": "Data and account deletion",
-            "href": "delete-account.html"
+            "href": "delete-account"
           }
         },
         {
@@ -181,7 +181,7 @@
           ],
           "link": {
             "label": "Data and account deletion",
-            "href": "delete-account.html"
+            "href": "delete-account"
           }
         }
       ]

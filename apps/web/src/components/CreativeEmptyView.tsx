@@ -3,7 +3,7 @@ import { GoogleSignInButton } from './AccountMenu';
 import type { CloudAccount } from '../hooks/useCloudAccount';
 
 const websiteBase = import.meta.env.DEV
-  ? 'https://anything.universallabs.space/'
+  ? 'https://anything.universallabs.space/about/'
   : `${import.meta.env.BASE_URL}about/`;
 
 interface CreativeEmptyViewProps {
@@ -42,10 +42,13 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
           <a href={websiteBase} target="_blank" rel="noopener noreferrer">
             About Anything
           </a>
-          <a href={`${websiteBase}privacy.html`} target="_blank" rel="noopener noreferrer">
+          <a href={`${websiteBase}blog/`} target="_blank" rel="noopener noreferrer">
+            Guides &amp; Blog
+          </a>
+          <a href={`${websiteBase}privacy`} target="_blank" rel="noopener noreferrer">
             Privacy Policy
           </a>
-          <a href={`${websiteBase}terms.html`} target="_blank" rel="noopener noreferrer">
+          <a href={`${websiteBase}terms`} target="_blank" rel="noopener noreferrer">
             Terms &amp; Conditions
           </a>
         </nav>

@@ -63,7 +63,11 @@ createServer(async (req, res) => {
       res.writeHead(403).end();
       return;
     }
-    if ((await stat(target)).isDirectory()) target = resolve(target, 'index.html');
+    try {
+      if ((await stat(target)).isDirectory()) target = resolve(target, 'index.html');
+    } catch {
+      target = `${target}.html`;
+    }
     const data = await readFile(target);
     res
       .writeHead(200, {

@@ -22,8 +22,13 @@ try {
     const url = safeWebUrl(config.links?.[key]);
     if (!url) continue;
     anchor.href = url;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
+    if (url.startsWith(window.location.origin)) {
+      anchor.removeAttribute('target');
+      anchor.removeAttribute('rel');
+    } else {
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+    }
     anchor.hidden = false;
     document.querySelectorAll(`[data-fallback="${key}"]`).forEach((node) => {
       node.hidden = true;

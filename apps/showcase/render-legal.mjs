@@ -33,7 +33,7 @@ export function renderLegalPage(config, key) {
   const pageLinks = Object.entries(policyNames)
     .map(
       ([id, label]) =>
-        `<a href="${id}.html"${id === key ? ' aria-current="page"' : ''}>${escape(label)}</a>`,
+        `<a href="${id}"${id === key ? ' aria-current="page"' : ''}>${escape(label)}</a>`,
     )
     .join('');
   const sections = page.sections
@@ -42,9 +42,10 @@ export function renderLegalPage(config, key) {
         ...(section.paragraphs || []),
         ...(section.settings || []).map((setting) => config.legal[setting]).filter(Boolean),
       ];
+      const cleanLinkHref = section.link?.href?.replace(/\.html$/i, '');
       const link =
-        section.link && Object.keys(policyNames).some((id) => `${id}.html` === section.link.href)
-          ? `<a class="policy-crosslink" href="${section.link.href}">${escape(section.link.label)}</a>`
+        cleanLinkHref && Object.keys(policyNames).includes(cleanLinkHref)
+          ? `<a class="policy-crosslink" href="${cleanLinkHref}">${escape(section.link.label)}</a>`
           : '';
       return `<section class="legal-section" id="section-${i + 1}"><h2>${escape(section.title)}</h2>${paragraphs.map((text) => `<p>${escape(text)}</p>`).join('')}${link}</section>`;
     })
@@ -77,11 +78,11 @@ export function renderLegalPage(config, key) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  ${ready ? '' : '<meta name="robots" content="noindex" />'}
+  ${ready ? '<meta name="robots" content="index, follow" />' : '<meta name="robots" content="noindex" />'}
   <meta name="theme-color" content="#101011" />
   <meta name="description" content="${escape(title)} for ${escape(config.product.name)}. ${escape(page.subtitle)}" />
   <title>${escape(title)} — ${escape(config.product.name)}</title>
-  <link rel="canonical" href="https://anything.universallabs.space/about/${key}.html" />
+  <link rel="canonical" href="https://anything.universallabs.space/about/${key}" />
   <link rel="icon" type="image/png" href="assets/icon.png?v=folded-a-1" />
   <link rel="stylesheet" href="site.css" />
   <link rel="stylesheet" href="legal.css?v=20261027-centered" />

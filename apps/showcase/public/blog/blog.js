@@ -110,7 +110,7 @@
               <img src="../assets/google-play-badge.png" width="646" height="250" alt="Get it on Google Play" />
             </a>
             <a class="blog-button" href="https://anything.universallabs.space/">Open web app</a>
-            <a class="blog-read-link" href="anything-android-app-download-google-play.html">Android guide</a>
+            <a class="blog-read-link" href="anything-android-app-download-google-play">Android guide</a>
           </div>
         </div>
         <div class="article-android-visual" aria-hidden="true">
@@ -201,7 +201,7 @@
             <img src="../assets/google-play-badge.png" width="646" height="250" alt="Get it on Google Play" />
           </a>
           <div class="rail-app-links">
-            <a href="anything-android-app-download-google-play.html">Android setup &amp; features</a>
+            <a href="anything-android-app-download-google-play">Android setup &amp; features</a>
             <a href="https://anything.universallabs.space/">Launch web app</a>
           </div>
         </div>
