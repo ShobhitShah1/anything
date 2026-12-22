@@ -161,14 +161,24 @@ export function IconButton({
   );
 }
 export function CollectionSearch({
+  inputRef,
   value,
   onChangeText,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
+  autoFocus,
   label,
   placeholder,
   trailing,
 }: {
+  inputRef?: Ref<TextInputInstance>;
   value: string;
   onChangeText: (value: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onSubmitEditing?: () => void;
+  autoFocus?: boolean;
   label: string;
   placeholder: string;
   trailing?: ReactNode;
@@ -180,6 +190,7 @@ export function CollectionSearch({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 }}>
       <Search size={22} color={colors.searchPlaceholder} strokeWidth={1.3} />
       <TextInput
+        ref={inputRef}
         allowFontScaling={false}
         accessibilityLabel={label}
         placeholder={placeholder}
@@ -187,8 +198,12 @@ export function CollectionSearch({
         selectionColor={colors.accent}
         autoCapitalize="none"
         autoCorrect={false}
+        autoFocus={autoFocus}
         value={value}
         onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onSubmitEditing={onSubmitEditing}
         returnKeyType="search"
         style={{
           flex: 1,

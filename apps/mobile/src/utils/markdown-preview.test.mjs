@@ -81,6 +81,14 @@ function load(component) {
       if (name === './adaptive-image') return { AdaptiveImage: 'AdaptiveImage' };
       if (name === '../utils/code-format')
         return { languageFromPath: () => 'text', codePreviewMarkdown: (_lang, code) => code };
+      if (name === '../utils/search')
+        return { injectMarkdownHighlights: (text) => text };
+      if (name === './highlighted-text')
+        return {
+          HighlightedText: 'HighlightedText',
+          renderHighlightedTextNodes: (text) => text,
+          getHighlightStyle: () => ({}),
+        };
       throw new Error(`Unexpected module: ${name}`);
     },
   });

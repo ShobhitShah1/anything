@@ -15,7 +15,6 @@ import { Action, Section, GoogleMark } from '../components/ui';
 import { BrandMark } from '../components/brand-mark';
 import { PlusCard } from '../components/plus-card';
 import { CollectionAd } from '../components/collection-ad';
-// import { WebShowcaseCard } from '../components/web-showcase-card';
 import { useScrollHeader } from '../components/use-scroll-header';
 import { radius, space, type } from '../theme';
 import { openLink } from '../utils/open-link';
@@ -447,7 +446,6 @@ export default function Settings() {
             />
           </View>
         </Section>
-        {/* <WebShowcaseCard /> */}
         <Section title="Share & feedback">
           <View style={rowGroupStyle}>
             <SettingsRow

@@ -29,7 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useScrollHeader } from '../../components/use-scroll-header';
 import { useCollection } from '../../state/collection';
-import { Action, Field, IconButton } from '../../components/ui';
+import { Action, CollectionSearch, Field, IconButton } from '../../components/ui';
 import { CardContextMenu } from '../../components/card-context-menu';
 import { DeleteSheet } from '../../components/delete-sheet';
 import { FolderCreateButton, FolderTile } from '../../components/folder-tile';
@@ -43,11 +43,17 @@ import { injectFeedAd } from '../../utils/ad-eligibility';
 import { captureScroll } from '../../utils/capture-scroll';
 import { haptic } from '../../utils/haptics';
 import { itemImage } from '../../utils/item';
+import {
+  buildFolderPathMap,
+  evaluateItemSearch,
+  parseSearchQuery,
+  type SearchMatchResult,
+} from '../../utils/search';
 
 const SHEET_TRANSITION = LinearTransition.springify().dampingRatio(0.82).duration(320);
 
 export default function FolderDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, q } = useLocalSearchParams<{ id: string; q?: string }>();
   const state = useCollection();
   const { data, colors, addFolder, commit } = state;
   const insets = useSafeAreaInsets();
@@ -55,6 +61,7 @@ export default function FolderDetail() {
   const reduced = useReducedMotion();
   const folder = data.folders.find((value) => value.id === id);
   const { targetRef, topInset, onScroll, options: headerOptions } = useScrollHeader(folder?.name);
+  const [query, setQuery] = useState(typeof q === 'string' ? q : '');
   const [sheet, setSheet] = useState<null | 'folder' | 'existing'>(null);
   const [name, setName] = useState('');
   const [existingQuery, setExistingQuery] = useState('');
@@ -84,14 +91,42 @@ export default function FolderDetail() {
         .sort((a, b) => a.name.localeCompare(b.name)),
     [data.folders, id],
   );
-  const items = useMemo(
-    () =>
-      data.items
-        .filter((item) => item.folderId === id)
-        .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.createdAt - a.createdAt),
-    [data.items, id],
-  );
-  const rows = useMemo(() => (folder ? items : []), [folder, items]);
+  const folderPathMap = useMemo(() => buildFolderPathMap(data.folders), [data.folders]);
+  const parsedQuery = useMemo(() => parseSearchQuery(query), [query]);
+  const hasSearch =
+    parsedQuery.tokens.length > 0 ||
+    parsedQuery.tagTokens.length > 0 ||
+    parsedQuery.typeTokens.length > 0;
+
+  const { items, rows, matchMap } = useMemo(() => {
+    const folderItems = data.items
+      .filter((item) => item.folderId === id)
+      .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.createdAt - a.createdAt);
+
+    if (!folder) return { items: folderItems, rows: [], matchMap: new Map<string, SearchMatchResult>() };
+    if (!hasSearch) {
+      return { items: folderItems, rows: folderItems, matchMap: new Map<string, SearchMatchResult>() };
+    }
+
+    const matched: SavedItem[] = [];
+    const matches = new Map<string, SearchMatchResult>();
+    for (const item of folderItems) {
+      const evaluation = evaluateItemSearch(item, parsedQuery, folderPathMap);
+      if (evaluation.matched) {
+        matched.push(item);
+        matches.set(item.id, evaluation);
+      }
+    }
+    matched.sort(
+      (a, b) =>
+        Number(b.isPinned) - Number(a.isPinned) ||
+        (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0) ||
+        b.createdAt - a.createdAt,
+    );
+
+    return { items: folderItems, rows: matched, matchMap: matches };
+  }, [data.items, folder, folderPathMap, hasSearch, id, parsedQuery]);
+
   const availableItems = useMemo(
     () =>
       data.items
@@ -100,15 +135,19 @@ export default function FolderDetail() {
     [data.items, id],
   );
   const filteredExisting = useMemo(() => {
-    const query = existingQuery.trim().toLowerCase();
+    const parsedExisting = parseSearchQuery(existingQuery);
+    const hasExistingQuery =
+      parsedExisting.tokens.length > 0 ||
+      parsedExisting.tagTokens.length > 0 ||
+      parsedExisting.typeTokens.length > 0;
 
-    return query
+    return hasExistingQuery
       ? availableItems.filter((item) =>
-          `${item.title} ${item.tags.join(' ')} ${item.type}`.toLowerCase().includes(query),
+          evaluateItemSearch(item, parsedExisting, folderPathMap).matched,
         )
       : availableItems;
-  }, [availableItems, existingQuery]);
-  const showFolderAd = state.showAds && !!folder && !sheet && rows.length > 0;
+  }, [availableItems, existingQuery, folderPathMap]);
+  const showFolderAd = state.showAds && !!folder && !sheet && !hasSearch && rows.length > 0;
   const feed = useMemo(
     () => injectFeedAd(rows, showFolderAd, adSeed),
     [rows, showFolderAd, adSeed],
@@ -235,8 +274,10 @@ export default function FolderDetail() {
       <CollectionMotion value={collectionMotion}>
         <FlashList
           data={feed.entries}
+          extraData={{ query, columns }}
           masonry
           numColumns={columns}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(entry) => entry.id}
           getItemType={(entry) => (entry.kind === 'ad' ? 'native_ad' : entry.item.type)}
           contentInsetAdjustmentBehavior="never"
@@ -255,7 +296,15 @@ export default function FolderDetail() {
           }}
           ListHeaderComponent={
             folder ? (
-              <View style={{ paddingHorizontal: space.lg - space.md }}>
+              <View style={{ paddingHorizontal: space.lg - space.md, gap: 6 }}>
+                {(items.length > 0 || hasSearch) && (
+                  <CollectionSearch
+                    label={`Search ${folder.name}`}
+                    placeholder={`Search ${folder.name}\u2026`}
+                    value={query}
+                    onChangeText={setQuery}
+                  />
+                )}
                 {!!children.length && (
                   <>
                     <View
@@ -334,7 +383,7 @@ export default function FolderDetail() {
                     allowFontScaling={false}
                     style={{ color: colors.muted, fontSize: 14, lineHeight: 20, fontWeight: '600' }}
                   >
-                    SAVES · {items.length}
+                    {hasSearch ? `MATCHES · ${rows.length}` : `SAVES · ${items.length}`}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Pressable
@@ -399,6 +448,13 @@ export default function FolderDetail() {
                   item={entry.item}
                   width={gridContentWidth / columns}
                   onMenu={showContext}
+                  searchQuery={hasSearch ? query : undefined}
+                  highlightTerms={
+                    hasSearch
+                      ? matchMap.get(entry.item.id)?.terms || parsedQuery.highlightTerms
+                      : undefined
+                  }
+                  matchContext={hasSearch ? matchMap.get(entry.item.id)?.context : undefined}
                 />
               )}
             </View>
@@ -422,7 +478,25 @@ export default function FolderDetail() {
                 gap: 14,
               }}
             >
-              {folder && !children.length ? (
+              {hasSearch ? (
+                <View style={{ gap: 8 }}>
+                  <Text
+                    allowFontScaling={false}
+                    style={{ color: colors.ink, fontSize: 16, fontWeight: '600' }}
+                  >
+                    No matching finds in {folder?.name || 'this folder'}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setQuery('')}
+                    style={{ minHeight: 40, justifyContent: 'center' }}
+                  >
+                    <Text allowFontScaling={false} style={{ color: colors.accent }}>
+                      Clear search
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : folder && !children.length ? (
                 <>
                   <View style={{ width: 32, height: 2, backgroundColor: colors.line }} />
                   <Text
@@ -463,13 +537,13 @@ export default function FolderDetail() {
           }
         />
       </CollectionMotion>
-      <KeyboardStickyView
-        pointerEvents="box-none"
-        offset={{ closed: 0, opened: insets.bottom }}
-        enabled={sheet !== 'existing'}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-      >
-        {sheet ? (
+      {sheet ? (
+        <KeyboardStickyView
+          pointerEvents="box-none"
+          offset={{ closed: 0, opened: insets.bottom }}
+          enabled={sheet !== 'existing'}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
           <>
             <Animated.View
               entering={reduced ? undefined : FadeIn.duration(180)}
@@ -736,16 +810,16 @@ export default function FolderDetail() {
               )}
             </Animated.View>
           </>
-        ) : folder ? (
-          <Animated.View
-            collapsable={false}
-            animatedProps={actionBarProps}
-            style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, actionBarStyle]}
-          >
-            <FolderCreateButton title="New subfolder" onPress={() => openForm()} />
-          </Animated.View>
-        ) : null}
-      </KeyboardStickyView>
+        </KeyboardStickyView>
+      ) : folder ? (
+        <Animated.View
+          collapsable={false}
+          animatedProps={actionBarProps}
+          style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, actionBarStyle]}
+        >
+          <FolderCreateButton title="New subfolder" onPress={() => openForm()} />
+        </Animated.View>
+      ) : null}
       <DeleteSheet
         open={!!deleting}
         title="Remove this folder?"

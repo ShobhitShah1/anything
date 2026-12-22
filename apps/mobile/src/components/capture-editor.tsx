@@ -177,7 +177,7 @@ export function CaptureEditor() {
     else closing.current = false;
   }, [dismissKeyboard, navigation]);
   const state = useCollection();
-  const { data, colors } = state;
+  const { data, colors, setError } = state;
   const existing = data.items.find((item) => item.id === id);
   const screenTitle = existing ? 'Edit find' : 'Keep something';
   const {
@@ -239,9 +239,12 @@ export function CaptureEditor() {
   );
   const [tags, setTags] = useState<string[]>(() => [...new Set(existing?.tags || [])]);
   const [tagDraft, setTagDraft] = useState('');
-  const [folderId, setFolderId] = useState<string | undefined>(
-    existing?.folderId || (data.folders.some((value) => value.id === folder) ? folder : undefined),
-  );
+  const [folderChoice, setFolderChoice] = useState<{ picked: boolean; id?: string }>(() => {
+    const initial =
+      existing?.folderId || (data.folders.some((value) => value.id === folder) ? folder : undefined);
+
+    return { picked: Boolean(existing || initial), id: initial };
+  });
   const [pinned, setPinned] = useState(existing?.isPinned || false);
   const [mediaRatio, setMediaRatio] = useState(existing?.mediaAspectRatio);
   const [language, setLanguage] = useState(
@@ -283,7 +286,6 @@ export function CaptureEditor() {
   const [details, setDetails] = useState(Boolean(existing?.tags.length));
   const [busy, setBusy] = useState(false);
   const [markdownPreview, setMarkdownPreview] = useState(false);
-  const { setError } = state;
 
   useEffect(() => {
     if (existing?.type !== 'credential') return;
@@ -350,23 +352,25 @@ export function CaptureEditor() {
     ? suggestClipboardTags(text).filter((tag) => !tags.includes(tag) && tag !== tagDraft.trim())
     : [];
   const showAi = !existing && ['auto', 'note', 'checklist', 'markdown'].includes(kind);
+  const suggestedFolderId =
+    !folderChoice.picked && !existing && detectedInfo
+      ? (() => {
+          const targetKey =
+            detectedInfo.type === 'instagram_post'
+              ? 'instagram'
+              : detectedInfo.type === 'x_post'
+                ? 'x'
+                : detectedInfo.type === 'reddit_post'
+                  ? 'reddit'
+                  : '';
 
-  useEffect(() => {
-    if (!folderId && !existing && detectedInfo) {
-      const targetKey =
-        detectedInfo.type === 'instagram_post'
-          ? 'instagram'
-          : detectedInfo.type === 'x_post'
-            ? 'x'
-            : detectedInfo.type === 'reddit_post'
-              ? 'reddit'
-              : '';
-      if (targetKey) {
-        const match = data.folders.find((f) => getFolderAppKey(f) === targetKey);
-        if (match) setFolderId(match.id);
-      }
-    }
-  }, [detectedInfo, folderId, existing, data.folders]);
+          return targetKey
+            ? data.folders.find((f) => getFolderAppKey(f) === targetKey)?.id
+            : undefined;
+        })()
+      : undefined;
+  const folderId = folderChoice.picked ? folderChoice.id : suggestedFolderId;
+  const setFolderId = (id?: string) => setFolderChoice({ picked: true, id });
   const tagActionLabel = tagCount
     ? `Edit ${tagCount} ${tagCount === 1 ? 'tag' : 'tags'}`
     : kind === 'auto' && suggestedTags.length

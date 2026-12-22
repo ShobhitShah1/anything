@@ -4,7 +4,8 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     (path.includes('dataUrl=') ||
       path.includes('expo-sharing') ||
       path.startsWith('file://') ||
-      path.includes('share'))
+      path.startsWith('/share') ||
+      path.includes('anythingShareKey'))
   ) {
     return '/';
   }

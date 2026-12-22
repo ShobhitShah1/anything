@@ -14,8 +14,9 @@ import { BlurTargetView } from 'expo-blur';
 import Animated, {
   Easing,
   FadeIn,
+  FadeInDown,
   FadeOut,
-  LinearTransition,
+  FadeOutDown,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -36,9 +37,13 @@ import { useCollection } from '../state/collection';
 import { Action, CollectionSearch, Field, HeaderBackTitle, IconButton } from '../components/ui';
 import { injectFeedAd } from '../utils/ad-eligibility';
 import { captureScroll } from '../utils/capture-scroll';
+import {
+  buildFolderPathMap,
+  evaluateItemSearch,
+  normalizeSearchText,
+  parseSearchQuery,
+} from '../utils/search';
 import { fonts, space, type } from '../theme';
-
-const FOLDER_PANEL_TRANSITION = LinearTransition.springify().dampingRatio(0.82).duration(320);
 
 export default function Folders() {
   const { targetRef, topInset, onScroll, options: headerOptions } = useScrollHeader('Folders');
@@ -149,14 +154,40 @@ export default function Folders() {
 
     return counts;
   }, [data.folders]);
-  const folders = useMemo(
-    () =>
-      data.folders.filter(
-        (folder) =>
-          !folder.parentId && folder.name.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    [data.folders, query],
-  );
+  const folderPathMap = useMemo(() => buildFolderPathMap(data.folders), [data.folders]);
+  const parsedQuery = useMemo(() => parseSearchQuery(query), [query]);
+  const hasSearch =
+    parsedQuery.tokens.length > 0 ||
+    parsedQuery.tagTokens.length > 0 ||
+    parsedQuery.typeTokens.length > 0;
+  const folders = useMemo(() => {
+    const roots = data.folders.filter((folder) => !folder.parentId);
+    if (!hasSearch) return roots;
+
+    return roots.filter((folder) => {
+      const folderText = normalizeSearchText(folder.name);
+      const nameMatches =
+        parsedQuery.tokens.length > 0 &&
+        parsedQuery.tagTokens.length === 0 &&
+        parsedQuery.typeTokens.length === 0 &&
+        parsedQuery.tokens.every((token) => folderText.includes(token));
+      if (nameMatches) return true;
+
+      const childMatches = data.folders.some(
+        (child) =>
+          child.parentId === folder.id &&
+          parsedQuery.tokens.length > 0 &&
+          parsedQuery.tokens.every((token) =>
+            normalizeSearchText(child.name).includes(token),
+          ),
+      );
+      if (childMatches) return true;
+
+      const saves = grouped.get(folder.id) || [];
+
+      return saves.some((item) => evaluateItemSearch(item, parsedQuery, folderPathMap).matched);
+    });
+  }, [data.folders, folderPathMap, grouped, hasSearch, parsedQuery]);
   const feed = useMemo(
     () => injectFeedAd(folders, showAds && !query && folders.length > 0, adSeed),
     [folders, showAds, query, adSeed],
@@ -254,7 +285,12 @@ export default function Folders() {
               saves={saves}
               childCount={childCount}
               width={tileWidth}
-              onPress={() => router.push({ pathname: '/folder/[id]', params: { id: folder.id } })}
+              onPress={() =>
+                router.push({
+                  pathname: '/folder/[id]',
+                  params: hasSearch ? { id: folder.id, q: query.trim() } : { id: folder.id },
+                })
+              }
               onRename={() => openForm(folder)}
               onDelete={() => setDeleting(folder)}
             />
@@ -311,118 +347,106 @@ export default function Folders() {
           </View>
         }
       />
-      {formOpen && (
-        <Animated.View
-          entering={reduced ? undefined : FadeIn.duration(180)}
-          exiting={reduced ? undefined : FadeOut.duration(160)}
-          style={{ position: 'absolute', inset: 0, backgroundColor: '#00000055' }}
+      {formOpen ? (
+        <KeyboardStickyView
+          pointerEvents="box-none"
+          offset={{ closed: 0, opened: insets.bottom }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+          }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss folder form"
-            onPress={dismissForm}
-            style={{ flex: 1 }}
-          />
-        </Animated.View>
-      )}
-      <KeyboardStickyView
-        pointerEvents="box-none"
-        offset={{ closed: 0, opened: insets.bottom }}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-        }}
-      >
-        <Animated.View
-          collapsable={false}
-          animatedProps={actionBarProps}
-          accessibilityViewIsModal={formOpen}
-          layout={reduced ? undefined : FOLDER_PANEL_TRANSITION}
-          style={[
-            {
+          <Animated.View
+            entering={reduced ? undefined : FadeIn.duration(180)}
+            exiting={reduced ? undefined : FadeOut.duration(160)}
+            style={{ position: 'absolute', inset: 0, backgroundColor: '#00000055' }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss folder form"
+              onPress={dismissForm}
+              style={{ flex: 1 }}
+            />
+          </Animated.View>
+          <Animated.View
+            collapsable={false}
+            accessibilityViewIsModal
+            entering={
+              reduced ? undefined : FadeInDown.duration(220).easing(Easing.out(Easing.cubic))
+            }
+            exiting={
+              reduced ? undefined : FadeOutDown.duration(160).easing(Easing.in(Easing.cubic))
+            }
+            style={{
               position: 'absolute',
               bottom: 0,
               width: '100%',
               maxWidth: 720,
               alignSelf: 'center',
-              borderTopLeftRadius: formOpen ? 28 : 0,
-              borderTopRightRadius: formOpen ? 28 : 0,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
               backgroundColor: colors.paper,
               borderTopWidth: 0.5,
               borderTopColor: colors.line,
               overflow: 'hidden',
-            },
-            actionBarStyle,
-          ]}
-        >
-          {formOpen ? (
-            <Animated.View
-              key="folder-form"
-              entering={reduced ? undefined : FadeIn.duration(180)}
-              exiting={reduced ? undefined : FadeOut.duration(150)}
+              padding: 20,
+              paddingBottom: 20 + insets.bottom,
+              gap: 16,
+            }}
+          >
+            <View
               style={{
-                width: '100%',
-                maxWidth: 720,
-                alignSelf: 'center',
-                padding: 20,
-                paddingBottom: 20 + insets.bottom,
-                gap: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
               }}
             >
-              <View
+              <Text
+                allowFontScaling={false}
+                accessibilityRole="header"
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  ...type.title,
+                  color: colors.ink,
+                  fontWeight: '600',
                 }}
               >
-                <Text
-                  allowFontScaling={false}
-                  accessibilityRole="header"
-                  style={{
-                    ...type.title,
-                    color: colors.ink,
-                    fontWeight: '600',
-                  }}
-                >
-                  {editing ? 'Rename folder' : 'New folder'}
-                </Text>
-                <IconButton label="Close folder form" icon={X} onPress={dismissForm} />
-              </View>
-              <Field
-                ref={fieldRef}
-                autoFocus
-                accessibilityLabel="Folder name"
-                editable={!saving}
-                value={name}
-                onChangeText={setName}
-                placeholder="Give it a name"
-                maxLength={80}
-                returnKeyType="done"
-                onSubmitEditing={() => void save()}
-                style={{ backgroundColor: colors.canvas, borderRadius: 16 }}
-              />
-              {!!error && <Feedback message={error} error onDismiss={() => setError('')} />}
-              <Action
-                title={saving ? 'Saving...' : editing ? 'Save name' : 'Create folder'}
-                disabled={!name.trim() || saving}
-                onPress={() => void save()}
-              />
-            </Animated.View>
-          ) : (
-            <Animated.View
-              key="folder-button"
-              entering={reduced ? undefined : FadeIn.duration(180)}
-              exiting={reduced ? undefined : FadeOut.duration(120)}
-            >
-              <FolderCreateButton title="New folder" onPress={() => openForm()} />
-            </Animated.View>
-          )}
+                {editing ? 'Rename folder' : 'New folder'}
+              </Text>
+              <IconButton label="Close folder form" icon={X} onPress={dismissForm} />
+            </View>
+            <Field
+              ref={fieldRef}
+              autoFocus
+              accessibilityLabel="Folder name"
+              editable={!saving}
+              value={name}
+              onChangeText={setName}
+              placeholder="Give it a name"
+              maxLength={80}
+              returnKeyType="done"
+              onSubmitEditing={() => void save()}
+              style={{ backgroundColor: colors.canvas, borderRadius: 16 }}
+            />
+            {!!error && <Feedback message={error} error onDismiss={() => setError('')} />}
+            <Action
+              title={saving ? 'Saving...' : editing ? 'Save name' : 'Create folder'}
+              disabled={!name.trim() || saving}
+              onPress={() => void save()}
+            />
+          </Animated.View>
+        </KeyboardStickyView>
+      ) : (
+        <Animated.View
+          collapsable={false}
+          animatedProps={actionBarProps}
+          style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, actionBarStyle]}
+        >
+          <FolderCreateButton title="New folder" onPress={() => openForm()} />
         </Animated.View>
-      </KeyboardStickyView>
+      )}
       <DeleteSheet
         open={!!deleting}
         title="Remove this folder?"

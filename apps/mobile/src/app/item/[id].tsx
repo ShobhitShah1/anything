@@ -1,7 +1,16 @@
 import { BlurTargetView } from 'expo-blur';
 import { useScrollHeader } from '../../components/use-scroll-header';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, Share, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  Share,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Image from 'react-native-fast-image';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeleteSheet } from '../../components/delete-sheet';
 import { AdaptiveImage } from '../../components/adaptive-image';
@@ -18,6 +28,8 @@ import * as Clipboard from 'expo-clipboard';
 import { MarkdownContent } from '../../components/markdown-content';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Copy,
   Download,
@@ -26,8 +38,10 @@ import {
   Eye,
   EyeOff,
   Pin,
+  Search,
   Share2,
   Trash2,
+  X,
 } from 'lucide-react-native';
 import { useCollection } from '../../state/collection';
 import { Action, IconButton } from '../../components/ui';
@@ -45,13 +59,16 @@ import { captureScroll } from '../../utils/capture-scroll';
 import { fonts, radius, space, type } from '../../theme';
 import { codePreviewMarkdown, languageFromPath } from '../../utils/code-format';
 import { CollectionAd } from '../../components/collection-ad';
+import { getHighlightStyle, renderHighlightedTextNodes } from '../../components/highlighted-text';
 import { noteAdTransition } from '../../services/ads';
 import { readLocalCredential, type LocalCredential } from '../../utils/local-credentials';
+import { countMatchesInText, evaluateItemSearch, parseSearchQuery } from '../../utils/search';
+import { haptic } from '../../utils/haptics';
 
 export default function ItemDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, q } = useLocalSearchParams<{ id: string; q?: string }>();
   const state = useCollection();
-  const { colors, data } = state;
+  const { colors, dark, data, setError } = state;
   const enrich = state.enrich;
   const item = data.items.find((item) => item.id === id);
   const screenTitle = item?.type === 'note' ? 'Thought' : item ? typeLabel(item) : 'Your find';
@@ -63,14 +80,102 @@ export default function ItemDetail() {
   const [revealedId, setRevealedId] = useState<string>();
   const [actionsHidden, setActionsHidden] = useState(false);
   const [activeCodePath, setActiveCodePath] = useState('');
-  const [credentialDetails, setCredentialDetails] = useState<LocalCredential | null>(null);
+  const [searchQuery, setSearchQuery] = useState(typeof q === 'string' ? q : '');
+  const [prevRouteKey, setPrevRouteKey] = useState(`${id ?? ''}:${q ?? ''}`);
+  const routeKey = `${id ?? ''}:${q ?? ''}`;
+  if (routeKey !== prevRouteKey) {
+    setPrevRouteKey(routeKey);
+    if (typeof q === 'string') setSearchQuery(q);
+    setActiveCodePath('');
+  }
+  const [findOpen, setFindOpen] = useState(false);
+  const [activeMatchIndex, setActiveMatchIndex] = useState(0);
+  const [credentialRecord, setCredentialRecord] = useState<{
+    id: string;
+    record: LocalCredential | null;
+  } | null>(null);
+  const credentialDetails =
+    item?.type === 'credential' && credentialRecord?.id === item.id
+      ? credentialRecord.record
+      : null;
   const { width: windowWidth } = useWindowDimensions();
   const galleryWidth = Math.min(windowWidth, 720) - space.lg * 2;
-  const hasGallery = item?.type === 'image' && !!item.additionalImages?.length;
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const contentGroupY = useRef(0);
+  const codeSectionY = useRef(0);
+  const codeLinesY = useRef(0);
+  const matchAnchors = useRef<Record<string, number>>({});
+  const autoScrolledKeyRef = useRef('');
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
   const requestedRedditPreview = useRef<string | null>(null);
   const deletedRef = useRef(false);
   const reducedMotion = useReducedMotion();
+
+  const parsedQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+  const itemEvaluation = useMemo(
+    () => (item && searchQuery.trim() ? evaluateItemSearch(item, parsedQuery) : undefined),
+    [item, parsedQuery, searchQuery],
+  );
+  const highlightTerms = itemEvaluation?.matched
+    ? itemEvaluation.terms
+    : parsedQuery.highlightTerms;
+  const terms = highlightTerms.length ? highlightTerms : undefined;
+
+  const autoScrollTarget = useMemo(() => {
+    if (!item || !terms) return undefined;
+    const titleStr = getItemTitle(item);
+    const hasHeaderOrTitleHit = countMatchesInText(titleStr, terms) > 0;
+    if (hasHeaderOrTitleHit) return undefined;
+
+    if (item.type === 'code') {
+      if (item.description && countMatchesInText(item.description, terms) > 0) return 'description';
+      const files = item.files?.length
+        ? item.files
+        : [{ path: 'snippet', code: item.code, language: item.language }];
+      const activeFile =
+        files.find((f) => f.path === activeCodePath) ||
+        files.find((f) => countMatchesInText(f.code, terms) > 0 || countMatchesInText(f.path, terms) > 0) ||
+        files[0];
+      if (activeFile) {
+        const lineIndex = activeFile.code
+          .split(/\r?\n/u)
+          .findIndex((line) => countMatchesInText(line, terms) > 0);
+        if (lineIndex >= 0) return `code-line-${lineIndex}`;
+      }
+
+      return undefined;
+    }
+
+    if (item.type === 'note' && item.checklist?.length) {
+      const bodyStr = noteBodyAfterTitle(item.content, titleStr);
+      if (bodyStr && countMatchesInText(bodyStr, terms) > 0) return 'body';
+      const checkHit = item.checklist.find((check) => countMatchesInText(check.text, terms) > 0);
+      if (checkHit) return `checklist-${checkHit.id}`;
+    }
+
+    if (item.tags.some((tag) => countMatchesInText(`#${tag}`, terms) > 0)) return 'tags';
+
+    return 'body';
+  }, [activeCodePath, item, terms]);
+
+  useEffect(() => {
+    if (!item || !terms || !autoScrollTarget) return;
+    const scrollKey = `${item.id}:${searchQuery}`;
+    if (autoScrolledKeyRef.current === scrollKey) return;
+    autoScrolledKeyRef.current = scrollKey;
+
+    const timer = setTimeout(() => {
+      const y = matchAnchors.current[autoScrollTarget];
+      if (y !== undefined && y > 180) {
+        scrollViewRef.current?.scrollTo({
+          y: Math.max(0, y - topInset - 28),
+          animated: true,
+        });
+      }
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [autoScrollTarget, item, searchQuery, terms, topInset]);
 
   useEffect(() => {
     return () => {
@@ -81,31 +186,26 @@ export default function ItemDetail() {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (item?.type === 'code')
-      setActiveCodePath(
-        item.files?.find((file) => file.code.trim())?.path || item.files?.[0]?.path || '',
-      );
-  }, [item?.id]);
-  useEffect(() => {
     if (item?.type !== 'credential') {
-      setCredentialDetails(null);
       return;
     }
+
     let active = true;
+
     void readLocalCredential(item.id)
       .then((record) => {
         if (!active) return;
-        setCredentialDetails(record);
-        if (!record) state.setError('This on-device credential could not be found.');
+        setCredentialRecord({ id: item.id, record });
+        if (!record) setError('This on-device credential could not be found.');
       })
       .catch((error: unknown) => {
-        if (active)
-          state.setError(error instanceof Error ? error.message : 'Could not open credential.');
+        if (active) setError(error instanceof Error ? error.message : 'Could not open credential.');
       });
+
     return () => {
       active = false;
     };
-  }, [item?.id, item?.type, state.setError]);
+  }, [item?.id, item?.type, setError]);
   useEffect(() => {
     if (
       item?.type !== 'reddit_post' ||
@@ -176,7 +276,16 @@ export default function ItemDetail() {
         ? item.files.map((file) => ({ ...file, language: languageFromPath(file.path) }))
         : [{ path: 'snippet', code: item.code, language: item.language }]
       : [];
-  const activeCodeFile = codeFiles.find((file) => file.path === activeCodePath) || codeFiles[0];
+  const activeCodeFile =
+    codeFiles.find((file) => file.path === activeCodePath) ||
+    (terms
+      ? codeFiles.find(
+          (file) =>
+            countMatchesInText(file.code, terms) > 0 || countMatchesInText(file.path, terms) > 0,
+        )
+      : undefined) ||
+    codeFiles.find((file) => file.code.trim()) ||
+    codeFiles[0];
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
   const showTitle =
@@ -193,7 +302,7 @@ export default function ItemDetail() {
     titleTokens && titleTokens.some((token) => token.kind !== 'text' || token.text !== title)
       ? titleTokens.map((token, index) =>
           token.kind === 'text' ? (
-            token.text
+            renderHighlightedTextNodes(token.text, terms, dark)
           ) : (
             <Text
               key={index}
@@ -205,11 +314,153 @@ export default function ItemDetail() {
                 fontFamily: token.kind === 'code' ? fonts.mono : undefined,
               }}
             >
-              {token.text}
+              {renderHighlightedTextNodes(token.text, terms, dark)}
             </Text>
           ),
         )
-      : title;
+      : renderHighlightedTextNodes(title, terms, dark);
+
+  const headerSubtitle =
+    item.type === 'code'
+      ? activeCodeFile?.path || title
+      : item.type === 'x_post'
+        ? item.authorName || `@${item.authorHandle}`
+        : item.type === 'reddit_post'
+          ? `${item.subreddit}${item.author ? ` · u/${item.author.replace(/^u\//, '')}` : ''}`
+          : item.type === 'link'
+            ? item.domain
+            : item.type === 'secret'
+              ? 'Protected value'
+              : item.type === 'image'
+                ? `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`
+                : item.type === 'note'
+                  ? item.checklist?.length
+                    ? `${item.checklist.length} ${item.checklist.length === 1 ? 'task' : 'tasks'}`
+                    : `${noteWordCount} ${noteWordCount === 1 ? 'word' : 'words'}`
+                  : typeLabel(item);
+
+  const codeLines =
+    item.type === 'code' && terms && activeCodeFile ? activeCodeFile.code.split(/\r?\n/u) : [];
+
+  const matchTargets: string[] = [];
+  let totalMatches = 0;
+  if (terms) {
+    const headerHits = countMatchesInText(headerSubtitle, terms);
+    if (headerHits > 0) {
+      totalMatches += headerHits;
+      matchTargets.push('header');
+    }
+    if (showTitle) {
+      const titleHits = countMatchesInText(title, terms);
+      if (titleHits > 0) {
+        totalMatches += titleHits;
+        matchTargets.push('title');
+      }
+    }
+    if (item.type === 'code') {
+      if (item.description) {
+        const descHits = countMatchesInText(item.description, terms);
+        if (descHits > 0) {
+          totalMatches += descHits;
+          matchTargets.push('description');
+        }
+      }
+      codeLines.forEach((line, lineIndex) => {
+        const lineHits = countMatchesInText(line, terms);
+        if (lineHits > 0) {
+          totalMatches += lineHits;
+          matchTargets.push(`code-line-${lineIndex}`);
+        }
+      });
+    } else if (item.type === 'secret') {
+      const secretHits =
+        (item.username ? countMatchesInText(item.username, terms) : 0) +
+        (item.notes ? countMatchesInText(item.notes, terms) : 0);
+      if (secretHits > 0) {
+        totalMatches += secretHits;
+        matchTargets.push('body');
+      }
+    } else if (item.type === 'credential') {
+      if (credentialDetails) {
+        const credHits =
+          countMatchesInText(credentialDetails.website, terms) +
+          countMatchesInText(credentialDetails.username, terms) +
+          countMatchesInText(credentialDetails.notes, terms);
+        if (credHits > 0) {
+          totalMatches += credHits;
+          matchTargets.push('body');
+        }
+      }
+    } else if (item.type === 'markdown') {
+      const mdHits = countMatchesInText(item.content, terms);
+      if (mdHits > 0) {
+        totalMatches += mdHits;
+        matchTargets.push('body');
+      }
+    } else if (item.type === 'image') {
+      if (text && text.trim() !== title.trim()) {
+        const capHits = countMatchesInText(text, terms);
+        if (capHits > 0) {
+          totalMatches += capHits;
+          matchTargets.push('body');
+        }
+      }
+    } else if (text && text.trim() !== title.trim()) {
+      const bodyHits = countMatchesInText(text, terms);
+      if (bodyHits > 0) {
+        totalMatches += bodyHits;
+        matchTargets.push('body');
+      }
+    }
+
+    if (item.type === 'note' && item.checklist?.length) {
+      for (const check of item.checklist) {
+        const checkHits = countMatchesInText(check.text, terms);
+        if (checkHits > 0) {
+          totalMatches += checkHits;
+          matchTargets.push(`checklist-${check.id}`);
+        }
+      }
+    }
+
+    if (item.tags.length) {
+      const tagHits = item.tags.reduce(
+        (sum, tag) => sum + countMatchesInText(`#${tag}`, terms),
+        0,
+      );
+      if (tagHits > 0) {
+        totalMatches += tagHits;
+        matchTargets.push('tags');
+      }
+    }
+  }
+
+  const clampedMatchIndex =
+    matchTargets.length > 0 ? Math.min(activeMatchIndex, matchTargets.length - 1) : 0;
+
+  const scrollToTarget = (targetKey: string) => {
+    const y = matchAnchors.current[targetKey];
+    if (y === undefined) return;
+    scrollViewRef.current?.scrollTo({ y: Math.max(0, y - topInset - 28), animated: true });
+  };
+
+  const stepMatch = (delta: 1 | -1) => {
+    if (!matchTargets.length) return;
+    const nextIndex = (clampedMatchIndex + delta + matchTargets.length) % matchTargets.length;
+    setActiveMatchIndex(nextIndex);
+    scrollToTarget(matchTargets[nextIndex]);
+  };
+
+  const toggleReveal = () => {
+    if (revealed) {
+      setRevealedId(undefined);
+
+      return;
+    }
+    haptic.tick();
+    setRevealedId(id);
+  };
+
   const copy = async () => {
     try {
       if (item.type === 'credential' && !credentialDetails?.password)
@@ -237,10 +488,10 @@ export default function ItemDetail() {
             }
             style={{ color: colors.ink, textDecorationLine: 'underline' }}
           >
-            {segment.text}
+            {renderHighlightedTextNodes(segment.text, terms, dark)}
           </Text>
         ) : (
-          segment.text
+          renderHighlightedTextNodes(segment.text, terms, dark)
         ),
       )}
     </Text>
@@ -256,6 +507,18 @@ export default function ItemDetail() {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={findOpen ? 'Hide find in save' : 'Find in save'}
+                onPress={() => setFindOpen((current) => !current)}
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Search
+                  size={19}
+                  color={findOpen || terms ? colors.accent : colors.ink}
+                  strokeWidth={1.6}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Delete find"
                 onPress={() => setDeleting(true)}
                 style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -267,22 +530,27 @@ export default function ItemDetail() {
         }}
       />
       <ScrollView
+        ref={scrollViewRef}
         style={{ flex: 1 }}
         contentInsetAdjustmentBehavior="never"
         onScroll={handleScroll}
         scrollEventThrottle={16}
         scrollIndicatorInsets={{ top: topInset }}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: space.lg,
           paddingTop: topInset + 8,
           gap: space.lg,
-          paddingBottom: 112 + insets.bottom,
+          paddingBottom: (terms || findOpen ? 168 : 112) + insets.bottom,
           maxWidth: 720,
           width: '100%',
           alignSelf: 'center',
         }}
       >
         <View
+          onLayout={({ nativeEvent }) => {
+            matchAnchors.current.header = nativeEvent.layout.y;
+          }}
           style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
@@ -308,23 +576,7 @@ export default function ItemDetail() {
                     : { color: colors.ink, fontSize: 14, fontWeight: '500' }
                 }
               >
-                {item.type === 'code'
-                  ? activeCodeFile?.path || title
-                  : item.type === 'x_post'
-                    ? item.authorName || `@${item.authorHandle}`
-                    : item.type === 'reddit_post'
-                      ? `${item.subreddit}${item.author ? ` · u/${item.author.replace(/^u\//, '')}` : ''}`
-                      : item.type === 'link'
-                        ? item.domain
-                        : item.type === 'secret'
-                          ? 'Protected value'
-                          : item.type === 'image'
-                            ? `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`
-                            : item.type === 'note'
-                              ? item.checklist?.length
-                                ? `${item.checklist.length} ${item.checklist.length === 1 ? 'task' : 'tasks'}`
-                                : `${noteWordCount} ${noteWordCount === 1 ? 'word' : 'words'}`
-                              : typeLabel(item)}
+                {renderHighlightedTextNodes(headerSubtitle, terms, dark)}
               </Text>
               <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
                 Saved{' '}
@@ -364,6 +616,9 @@ export default function ItemDetail() {
           item.type === 'secret' ||
           item.tags.length > 0) && (
           <View
+            onLayout={({ nativeEvent }) => {
+              contentGroupY.current = nativeEvent.layout.y;
+            }}
             style={{
               gap: 16,
             }}
@@ -372,6 +627,9 @@ export default function ItemDetail() {
               <Text
                 allowFontScaling={false}
                 selectable
+                onLayout={({ nativeEvent }) => {
+                  matchAnchors.current.title = contentGroupY.current + nativeEvent.layout.y;
+                }}
                 style={{
                   color: colors.ink,
                   fontSize: item.type === 'note' ? 32 : 26,
@@ -385,8 +643,13 @@ export default function ItemDetail() {
               </Text>
             )}
             {item.type === 'image' ? (
-              !!text && (
-                <View style={{ gap: 7, paddingTop: 2 }}>
+              text ? (
+                <View
+                  onLayout={({ nativeEvent }) => {
+                    matchAnchors.current.body = contentGroupY.current + nativeEvent.layout.y;
+                  }}
+                  style={{ gap: 7, paddingTop: 2 }}
+                >
                   <Text
                     allowFontScaling={false}
                     style={{ ...type.caption, color: colors.muted, letterSpacing: 0.8 }}
@@ -399,7 +662,7 @@ export default function ItemDetail() {
                     lineHeight: 26,
                   })}
                 </View>
-              )
+              ) : null
             ) : item.type === 'credential' ? (
               <View style={{ gap: 20 }}>
                 <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
@@ -424,7 +687,7 @@ export default function ItemDetail() {
                         }
                         style={{ color: colors.ink, textDecorationLine: 'underline' }}
                       >
-                        {credentialDetails.website}
+                        {renderHighlightedTextNodes(credentialDetails.website, terms, dark)}
                       </Text>
                     </View>
                     {!!credentialDetails.username && (
@@ -436,7 +699,7 @@ export default function ItemDetail() {
                           USERNAME
                         </Text>
                         <Text allowFontScaling={false} selectable style={{ color: colors.ink }}>
-                          {credentialDetails.username}
+                          {renderHighlightedTextNodes(credentialDetails.username, terms, dark)}
                         </Text>
                       </View>
                     )}
@@ -468,7 +731,7 @@ export default function ItemDetail() {
                           accessibilityRole="button"
                           accessibilityLabel={revealed ? 'Hide password' : 'Reveal password'}
                           accessibilityState={{ expanded: revealed }}
-                          onPress={() => setRevealedId(revealed ? undefined : id)}
+                          onPress={toggleReveal}
                           style={{
                             minHeight: 44,
                             minWidth: 44,
@@ -485,7 +748,12 @@ export default function ItemDetail() {
                       </View>
                     </View>
                     {!!credentialDetails.notes && (
-                      <View style={{ gap: 6 }}>
+                      <View
+                        onLayout={({ nativeEvent }) => {
+                          matchAnchors.current.body = contentGroupY.current + nativeEvent.layout.y;
+                        }}
+                        style={{ gap: 6 }}
+                      >
                         <Text
                           allowFontScaling={false}
                           style={{ ...type.caption, color: colors.muted }}
@@ -493,7 +761,7 @@ export default function ItemDetail() {
                           NOTE
                         </Text>
                         <Text allowFontScaling={false} selectable style={{ color: colors.ink }}>
-                          {credentialDetails.notes}
+                          {renderHighlightedTextNodes(credentialDetails.notes, terms, dark)}
                         </Text>
                       </View>
                     )}
@@ -549,7 +817,7 @@ export default function ItemDetail() {
                     accessibilityRole="button"
                     accessibilityLabel={revealed ? 'Hide secret' : 'Reveal secret'}
                     accessibilityState={{ expanded: revealed }}
-                    onPress={() => setRevealedId(revealed ? undefined : id)}
+                    onPress={toggleReveal}
                     style={{
                       minHeight: 44,
                       minWidth: 44,
@@ -573,12 +841,17 @@ export default function ItemDetail() {
                       USERNAME
                     </Text>
                     <Text allowFontScaling={false} selectable style={{ color: colors.ink }}>
-                      {item.username}
+                      {renderHighlightedTextNodes(item.username, terms, dark)}
                     </Text>
                   </View>
                 )}
                 {!!item.notes && (
-                  <View style={{ gap: 5 }}>
+                  <View
+                    onLayout={({ nativeEvent }) => {
+                      matchAnchors.current.body = contentGroupY.current + nativeEvent.layout.y;
+                    }}
+                    style={{ gap: 5 }}
+                  >
                     <Text
                       allowFontScaling={false}
                       style={{ ...type.caption, color: colors.muted, letterSpacing: 0.8 }}
@@ -590,13 +863,30 @@ export default function ItemDetail() {
                       selectable
                       style={{ color: colors.ink, lineHeight: 22 }}
                     >
-                      {item.notes}
+                      {renderHighlightedTextNodes(item.notes, terms, dark)}
                     </Text>
                   </View>
                 )}
               </View>
             ) : item.type === 'code' ? (
-              <View style={{ gap: 12 }}>
+              <View
+                onLayout={({ nativeEvent }) => {
+                  codeSectionY.current = contentGroupY.current + nativeEvent.layout.y;
+                }}
+                style={{ gap: 12 }}
+              >
+                {!!item.description && (
+                  <Text
+                    allowFontScaling={false}
+                    selectable
+                    onLayout={({ nativeEvent }) => {
+                      matchAnchors.current.description = codeSectionY.current + nativeEvent.layout.y;
+                    }}
+                    style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}
+                  >
+                    {renderHighlightedTextNodes(item.description, terms, dark)}
+                  </Text>
+                )}
                 {codeFiles.length > 1 && (
                   <ScrollView
                     horizontal
@@ -630,26 +920,116 @@ export default function ItemDetail() {
                             fontSize: 11,
                           }}
                         >
-                          {file.path}
+                          {renderHighlightedTextNodes(file.path, terms, dark)}
                         </Text>
                       </Pressable>
                     ))}
                   </ScrollView>
                 )}
-                <MarkdownContent
-                  text={codePreviewMarkdown(activeCodeFile.language, activeCodeFile.code)}
-                />
+                {terms ? (
+                  <View
+                    onLayout={({ nativeEvent }) => {
+                      codeLinesY.current = codeSectionY.current + nativeEvent.layout.y;
+                    }}
+                    style={{
+                      backgroundColor: colors.paper,
+                      borderWidth: 0.75,
+                      borderColor: colors.line,
+                      borderRadius: radius.sm,
+                      paddingVertical: 12,
+                    }}
+                  >
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View style={{ minWidth: galleryWidth - 2, paddingHorizontal: 12, gap: 2 }}>
+                        {codeLines.map((line, lineIndex) => {
+                          const lineMatches = countMatchesInText(line, terms) > 0;
+                          const isCurrentTarget =
+                            matchTargets[clampedMatchIndex] === `code-line-${lineIndex}`;
+
+                          return (
+                            <View
+                              key={lineIndex}
+                              onLayout={({ nativeEvent }) => {
+                                if (lineMatches) {
+                                  matchAnchors.current[`code-line-${lineIndex}`] =
+                                    codeLinesY.current + nativeEvent.layout.y;
+                                }
+                              }}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'flex-start',
+                                gap: 10,
+                                paddingHorizontal: 4,
+                                paddingVertical: 1,
+                                borderRadius: 4,
+                                backgroundColor: isCurrentTarget
+                                  ? dark
+                                    ? '#2e2612'
+                                    : '#fdf4cf'
+                                  : 'transparent',
+                              }}
+                            >
+                              <Text
+                                allowFontScaling={false}
+                                style={{
+                                  width: 28,
+                                  textAlign: 'right',
+                                  color: lineMatches ? colors.accent : colors.muted,
+                                  fontFamily: fonts.mono,
+                                  fontSize: 11,
+                                  lineHeight: 20,
+                                  fontVariant: ['tabular-nums'],
+                                }}
+                              >
+                                {lineIndex + 1}
+                              </Text>
+                              <Text
+                                allowFontScaling={false}
+                                selectable
+                                style={{
+                                  color: colors.ink,
+                                  fontFamily: fonts.mono,
+                                  fontSize: 13,
+                                  lineHeight: 20,
+                                }}
+                              >
+                                {line ? renderHighlightedTextNodes(line, terms, dark) : ' '}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  </View>
+                ) : (
+                  <MarkdownContent
+                    text={codePreviewMarkdown(activeCodeFile.language, activeCodeFile.code)}
+                  />
+                )}
               </View>
             ) : item.type === 'markdown' ? (
-              <MarkdownContent text={item.content} />
+              <View
+                onLayout={({ nativeEvent }) => {
+                  matchAnchors.current.body = contentGroupY.current + nativeEvent.layout.y;
+                }}
+              >
+                <MarkdownContent text={item.content} highlightTerms={terms} />
+              </View>
             ) : (
               !!text &&
-              text.trim() !== title.trim() &&
-              renderLinkedText(text, {
-                color: colors.ink,
-                fontSize: 17,
-                lineHeight: 29,
-              })
+              text.trim() !== title.trim() && (
+                <View
+                  onLayout={({ nativeEvent }) => {
+                    matchAnchors.current.body = contentGroupY.current + nativeEvent.layout.y;
+                  }}
+                >
+                  {renderLinkedText(text, {
+                    color: colors.ink,
+                    fontSize: 17,
+                    lineHeight: 29,
+                  })}
+                </View>
+              )
             )}
             {item.type === 'reddit_post' && !text.trim() && !image && (
               <Text
@@ -663,9 +1043,14 @@ export default function ItemDetail() {
               item.checklist?.map((check) => (
                 <Pressable
                   key={check.id}
+                  onLayout={({ nativeEvent }) => {
+                    matchAnchors.current[`checklist-${check.id}`] =
+                      contentGroupY.current + nativeEvent.layout.y;
+                  }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: check.completed }}
-                  onPress={() =>
+                  onPress={() => {
+                    haptic.tick();
                     void state
                       .save({
                         ...item,
@@ -673,8 +1058,8 @@ export default function ItemDetail() {
                           value.id === check.id ? { ...value, completed: !value.completed } : value,
                         ),
                       })
-                      .catch((error) => state.setError(error.message))
-                  }
+                      .catch((error) => state.setError(error.message));
+                  }}
                   style={{
                     flexDirection: 'row',
                     gap: 12,
@@ -697,27 +1082,38 @@ export default function ItemDetail() {
                       textDecorationLine: check.completed ? 'line-through' : 'none',
                     }}
                   >
-                    {check.text}
+                    {renderHighlightedTextNodes(check.text, terms, dark)}
                   </Text>
                 </Pressable>
               ))}
             {!!item.tags.length && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {item.tags.map((tag) => (
-                  <View
-                    key={tag}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: radius.pill,
-                      backgroundColor: colors.soft,
-                    }}
-                  >
-                    <Text allowFontScaling={false} style={{ color: colors.muted, ...type.small }}>
-                      #{tag}
-                    </Text>
-                  </View>
-                ))}
+              <View
+                onLayout={({ nativeEvent }) => {
+                  matchAnchors.current.tags = contentGroupY.current + nativeEvent.layout.y;
+                }}
+                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
+              >
+                {item.tags.map((tag) => {
+                  const tagHighlighted = !!terms && countMatchesInText(`#${tag}`, terms) > 0;
+
+                  return (
+                    <View
+                      key={tag}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: radius.pill,
+                        backgroundColor: colors.soft,
+                        borderWidth: tagHighlighted ? 1 : 0,
+                        borderColor: tagHighlighted ? colors.accent : 'transparent',
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={{ color: colors.muted, ...type.small }}>
+                        {renderHighlightedTextNodes(`#${tag}`, terms, dark, getHighlightStyle(dark))}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -726,6 +1122,161 @@ export default function ItemDetail() {
           <CollectionAd colors={colors} compact flush />
         )}
       </ScrollView>
+      {(!!terms || findOpen) && (
+        <KeyboardStickyView
+          pointerEvents="box-none"
+          offset={{
+            closed: actionsHidden ? -14 : -84,
+            opened: insets.bottom - 12,
+          }}
+          style={{
+            position: 'absolute',
+            left: space.lg,
+            right: space.lg,
+            bottom: insets.bottom,
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              minHeight: 50,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingLeft: 16,
+              paddingRight: 8,
+              paddingVertical: 6,
+              borderRadius: radius.pill,
+              backgroundColor: colors.paper,
+              borderWidth: 0.75,
+              borderColor: colors.line,
+              boxShadow: colors.editorShadow,
+            }}
+          >
+            <Search size={16} color={colors.accent} strokeWidth={1.7} />
+            {findOpen ? (
+              <TextInput
+                allowFontScaling={false}
+                autoFocus
+                value={searchQuery}
+                onChangeText={(value) => {
+                  setSearchQuery(value);
+                  setActiveMatchIndex(0);
+                }}
+                onSubmitEditing={() => {
+                  if (matchTargets.length > 0) stepMatch(1);
+                }}
+                placeholder="Find in this save…"
+                placeholderTextColor={colors.searchPlaceholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: 36,
+                  color: colors.ink,
+                  fontSize: 15,
+                  paddingVertical: 0,
+                  textAlignVertical: 'center',
+                  includeFontPadding: false,
+                }}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit find query"
+                onPress={() => setFindOpen(true)}
+                style={{ flex: 1, minWidth: 0, height: 36, justifyContent: 'center' }}
+              >
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  style={{ color: colors.ink, fontSize: 15, fontWeight: '500' }}
+                >
+                  {searchQuery.trim()}
+                </Text>
+              </Pressable>
+            )}
+            {!!terms && (
+              <View
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: radius.pill,
+                  backgroundColor: colors.soft,
+                }}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={{
+                    ...type.caption,
+                    color: totalMatches > 0 ? colors.ink : colors.muted,
+                    fontVariant: ['tabular-nums'],
+                    includeFontPadding: false,
+                  }}
+                >
+                  {totalMatches > 0
+                    ? `${clampedMatchIndex + 1}/${matchTargets.length} (${totalMatches})`
+                    : '0 matches'}
+                </Text>
+              </View>
+            )}
+            {matchTargets.length > 1 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous match"
+                  onPress={() => stepMatch(-1)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ChevronUp size={17} color={colors.ink} strokeWidth={1.8} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Next match"
+                  onPress={() => stepMatch(1)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ChevronDown size={17} color={colors.ink} strokeWidth={1.8} />
+                </Pressable>
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear match highlights"
+              onPress={() => {
+                setSearchQuery('');
+                setFindOpen(false);
+                setActiveMatchIndex(0);
+              }}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={16} color={colors.muted} strokeWidth={1.8} />
+            </Pressable>
+          </View>
+        </KeyboardStickyView>
+      )}
       <Animated.View
         pointerEvents={actionsHidden ? 'none' : 'auto'}
         style={[

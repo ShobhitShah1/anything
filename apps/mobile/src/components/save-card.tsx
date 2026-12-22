@@ -4,6 +4,8 @@ import Image from 'react-native-fast-image';
 import { CardFrame, MotionPosition } from './collection-motion';
 import { AdaptiveImage } from './adaptive-image';
 import { MarkdownContent } from './markdown-content';
+import { HighlightedText, renderHighlightedTextNodes } from './highlighted-text';
+import type { SearchMatchContext } from '../utils/search';
 import {
   Pin,
   ArrowUpRight,
@@ -53,6 +55,10 @@ export const SaveCard = memo(function SaveCard({
   selecting = false,
   selected = false,
   onSelect,
+  searchQuery,
+  highlightTerms,
+  matchContext,
+  onOpen,
 }: {
   item: SavedItem;
   width: number;
@@ -63,13 +69,17 @@ export const SaveCard = memo(function SaveCard({
   selecting?: boolean;
   selected?: boolean;
   onSelect?: (id: string) => void;
+  searchQuery?: string;
+  highlightTerms?: readonly string[];
+  matchContext?: SearchMatchContext;
+  onOpen?: (item: SavedItem) => void;
 }) {
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const showMenu = () =>
     anchorRef.current?.measureInWindow((x, y, width, height) => {
       if (width > 0 && height > 0) onMenu({ id: item.id, rect: { x, y, width, height }, list });
     });
-  const { colors } = useCollection();
+  const { colors, dark } = useCollection();
   const mediaHeight = 124;
   const image = itemImage(item);
   const gallery = imageSet(item);
@@ -113,11 +123,12 @@ export const SaveCard = memo(function SaveCard({
     !generatedCodeTitle;
   const plainTitle = item.type === 'markdown' ? stripMarkdownFormatting(title) || title : title;
   const titleTokens = item.type === 'markdown' ? parseInlineMarkdown(title) : null;
+  const terms = highlightTerms?.length ? highlightTerms : undefined;
   const renderedTitle =
     titleTokens && titleTokens.some((token) => token.kind !== 'text' || token.text !== title)
       ? titleTokens.map((token, index) =>
           token.kind === 'text' ? (
-            token.text
+            renderHighlightedTextNodes(token.text, terms, dark)
           ) : (
             <Text
               key={index}
@@ -129,11 +140,11 @@ export const SaveCard = memo(function SaveCard({
                 fontFamily: token.kind === 'code' ? fonts.mono : undefined,
               }}
             >
-              {token.text}
+              {renderHighlightedTextNodes(token.text, terms, dark)}
             </Text>
           ),
         )
-      : title;
+      : renderHighlightedTextNodes(title, terms, dark);
   const note = item.type === 'note';
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
@@ -187,10 +198,15 @@ export const SaveCard = memo(function SaveCard({
               numberOfLines={1}
               style={{ ...type.caption, color: colors.muted, flex: 1 }}
             >
-              {item.isPinned && !list ? 'Pinned' : source}
-              {list && item.type !== 'link' && !social && !!item.tags.length
-                ? ` · #${item.tags[0]}`
-                : ''}
+              {renderHighlightedTextNodes(
+                `${item.isPinned && !list ? 'Pinned' : source}${
+                  list && item.type !== 'link' && !social && !!item.tags.length
+                    ? ` · #${item.tags[0]}`
+                    : ''
+                }`,
+                terms,
+                dark,
+              )}
             </Text>
             {list && (
               <Text
@@ -230,9 +246,9 @@ export const SaveCard = memo(function SaveCard({
               }}
             >
               {item.type === 'image'
-                ? item.caption || title
+                ? renderHighlightedTextNodes(item.caption || title, terms, dark)
                 : item.type === 'x_post'
-                  ? item.authorName || title
+                  ? renderHighlightedTextNodes(item.authorName || title, terms, dark)
                   : renderedTitle}
             </Text>
           </View>
@@ -244,7 +260,7 @@ export const SaveCard = memo(function SaveCard({
                 allowFontScaling={false}
                 style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}
               >
-                {item.description}
+                {renderHighlightedTextNodes(item.description, terms, dark)}
               </Text>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -253,7 +269,7 @@ export const SaveCard = memo(function SaveCard({
                 numberOfLines={1}
                 style={{ ...type.caption, color: colors.ink, fontFamily: fonts.mono, flex: 1 }}
               >
-                {codeFile?.path || 'snippet'}
+                {renderHighlightedTextNodes(codeFile?.path || 'snippet', terms, dark)}
               </Text>
               {!!item.files && item.files.length > 1 && (
                 <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
@@ -301,7 +317,7 @@ export const SaveCard = memo(function SaveCard({
                 lineHeight: list ? 19 : 21,
               }}
             >
-              {text}
+              {renderHighlightedTextNodes(text, terms, dark)}
             </Text>
           )
         )}
@@ -325,10 +341,43 @@ export const SaveCard = memo(function SaveCard({
                   textDecorationLine: check.completed ? 'line-through' : 'none',
                 }}
               >
-                {check.text}
+                {renderHighlightedTextNodes(check.text, terms, dark)}
               </Text>
             </View>
           ))}
+        {!!matchContext && !!terms && (
+          <View
+            style={{
+              borderLeftWidth: 2,
+              borderLeftColor: colors.accent,
+              paddingLeft: 8,
+              paddingVertical: 2,
+              gap: 1,
+            }}
+          >
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={{
+                fontSize: 10,
+                lineHeight: 13,
+                fontWeight: '600',
+                letterSpacing: 0.4,
+                textTransform: 'uppercase',
+                color: colors.accent,
+              }}
+            >
+              {matchContext.label}
+            </Text>
+            <HighlightedText
+              text={matchContext.snippet}
+              terms={terms}
+              dark={dark}
+              numberOfLines={2}
+              style={{ color: colors.ink, fontSize: 12, lineHeight: 17 }}
+            />
+          </View>
+        )}
         {!list && (
           <View
             style={{
@@ -344,7 +393,7 @@ export const SaveCard = memo(function SaveCard({
               numberOfLines={1}
               style={{ ...type.caption, color: colors.muted, flex: 1 }}
             >
-              {image && !list ? source : date}
+              {renderHighlightedTextNodes(image && !list ? source : date, terms, dark)}
             </Text>
             {item.type === 'link' || social ? (
               <ArrowUpRight size={12} color={colors.muted} />
@@ -355,7 +404,7 @@ export const SaveCard = memo(function SaveCard({
                   numberOfLines={1}
                   style={{ ...type.caption, color: colors.muted, maxWidth: '55%' }}
                 >
-                  #{item.tags[0]}
+                  {renderHighlightedTextNodes(`#${item.tags[0]}`, terms, dark)}
                 </Text>
               )
             )}
@@ -381,11 +430,19 @@ export const SaveCard = memo(function SaveCard({
                   : ''
               }`
         }
-        onPress={() =>
-          selecting
-            ? onSelect?.(item.id)
-            : router.push({ pathname: '/item/[id]', params: { id: item.id } })
-        }
+        onPress={() => {
+          if (selecting) {
+            onSelect?.(item.id);
+
+            return;
+          }
+          onOpen?.(item);
+          const trimmedQuery = searchQuery?.trim();
+          router.push({
+            pathname: '/item/[id]',
+            params: trimmedQuery ? { id: item.id, q: trimmedQuery } : { id: item.id },
+          });
+        }}
         accessibilityHint={selecting ? 'Tap to toggle selection' : 'Long press for save actions'}
         accessibilityActions={selecting ? [] : [{ name: 'longpress', label: 'Show save actions' }]}
         onAccessibilityAction={({ nativeEvent }) => {

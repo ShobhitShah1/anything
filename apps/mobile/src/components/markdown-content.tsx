@@ -5,19 +5,30 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useCollection } from '../state/collection';
 import { fonts } from '../theme';
 import { openLink } from '../utils/open-link';
+import { injectMarkdownHighlights } from '../utils/search';
+import { getHighlightStyle } from './highlighted-text';
 
 export const MarkdownContent = memo(function MarkdownContent({
   text,
   streaming = false,
   previewLines,
+  highlightTerms,
 }: {
   text: string;
   streaming?: boolean;
   previewLines?: number;
+  highlightTerms?: readonly string[];
 }) {
   const { colors, dark, setError } = useCollection();
   const reduced = useReducedMotion();
   const preview = !!previewLines;
+  const renderedMarkdown = useMemo(
+    () =>
+      highlightTerms?.length && !preview && !streaming
+        ? injectMarkdownHighlights(text, highlightTerms)
+        : text,
+    [highlightTerms, preview, streaming, text],
+  );
   const body = useMemo(
     () => ({ color: colors.ink, fontSize: preview ? 13 : 16, lineHeight: preview ? 20 : 26 }),
     [colors.ink, preview],
@@ -115,14 +126,16 @@ export const MarkdownContent = memo(function MarkdownContent({
       image: { maxHeight: preview ? 80 : 320, resizeMode: 'contain' as const, borderRadius: 12 },
       math: { color: colors.ink, backgroundColor: colors.soft },
       inlineMath: { color: colors.ink },
+      highlight: getHighlightStyle(dark),
     }),
     [body, colors, dark, preview],
   );
   const content = (
     <EnrichedMarkdownText
       allowFontScaling={false}
-      markdown={text}
+      markdown={renderedMarkdown}
       flavor="github"
+      md4cFlags={highlightTerms?.length && !preview && !streaming ? { highlight: true } : undefined}
       selectable={!preview && !streaming}
       streamingAnimation={streaming && !reduced}
       streamingConfig={{ tableMode: 'progressive', codeBlockMode: 'progressive' }}

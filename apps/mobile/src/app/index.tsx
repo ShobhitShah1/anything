@@ -60,7 +60,12 @@ import { compactProWidth, PlusCard } from '../components/plus-card';
 import { CardContextMenu } from '../components/card-context-menu';
 import { SaveCard, type CardAnchor } from '../components/save-card';
 import { CollectionCell, CollectionMotion } from '../components/collection-motion';
-import { itemText } from '../utils/item';
+import {
+  buildFolderPathMap,
+  evaluateItemSearch,
+  parseSearchQuery,
+  type SearchMatchResult,
+} from '../utils/search';
 import { markdownTitleFromContent } from '../shared/utils/itemTitle';
 import { draftItem } from '../utils/draft';
 import { autoDetectClipboardContent } from '../shared/utils/clipboard';
@@ -132,12 +137,21 @@ export default function Home() {
     onScrolledChange: updateBrandScroll,
   });
   const { colors, data } = state;
-  const { folder } = useLocalSearchParams<{ folder?: string }>();
+  const { folder, q, focus } = useLocalSearchParams<{
+    folder?: string;
+    q?: string;
+    focus?: string;
+  }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboard = useReanimatedKeyboardAnimation();
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(typeof q === 'string' ? q : '');
+  const [prevParamQ, setPrevParamQ] = useState(q);
+  if (q !== prevParamQ) {
+    setPrevParamQ(q);
+    if (typeof q === 'string' && q.trim()) setQuery(q);
+  }
   const [filter, setFilter] = useState('all');
   const [layout, setLayout] = useState('grid');
   const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest');
@@ -154,6 +168,7 @@ export default function Home() {
   const [contextReady, setContextReady] = useState(false);
   const [adSeed] = useState(() => Math.random());
 
+  const searchRef = useRef<TextInputInstance>(null);
   const quickRef = useRef<TextInputInstance>(null);
   const responseRef = useRef<ScrollViewInstance>(null);
   const followResponse = useRef(true);
@@ -251,9 +266,16 @@ export default function Home() {
   }, [context, liftedId]);
   const hiddenId = contextReady ? context?.id : undefined;
   const listExtraData = useMemo(
-    () => ({ layout, hiddenId, selectedIds, selecting }),
-    [layout, hiddenId, selectedIds, selecting],
+    () => ({ layout, hiddenId, selectedIds, selecting, query }),
+    [layout, hiddenId, selectedIds, selecting, query],
   );
+  // What's new in search sheet intentionally disabled.
+  useEffect(() => {
+    if (focus !== '1') return;
+    const timer = setTimeout(() => searchRef.current?.focus(), 220);
+
+    return () => clearTimeout(timer);
+  }, [focus]);
   const contextItem = context ? data.items.find((item) => item.id === context.id) : undefined;
   const openCapture = (kind = filter) => {
     Keyboard.dismiss();
@@ -388,9 +410,11 @@ export default function Home() {
   }));
   const captureBarStyle = useAnimatedStyle(() => {
     const selection = selectionMorph.get();
+    const bottomPad = frame.get().paddingBottom;
 
     return {
-      paddingBottom: frame.get().paddingBottom,
+      height: 58 + bottomPad,
+      paddingBottom: bottomPad,
       opacity:
         interpolate(expandProgress.get(), [0, 0.28], [1, 0], Extrapolation.CLAMP) *
         interpolate(selection, [0, 0.6], [1, 0], Extrapolation.CLAMP),
@@ -415,15 +439,27 @@ export default function Home() {
   const selectionShapeStyle = useAnimatedStyle(() => {
     const progress = selectionMorph.get();
     const targetWidth = Math.min(520, width - 32);
+    const activeBarHeight = 58 + frame.get().paddingBottom + 4;
+    const barScaleOffset = interpolate(
+      progress,
+      [0, 1],
+      [(shapeHeight - activeBarHeight) / 2, 0],
+    );
 
     return {
       opacity: interpolate(progress, [0, 1], [captureVisibility.get(), 1]),
       borderRadius: interpolate(progress, [0, 1], [0, 32]),
       borderTopWidth: interpolate(progress, [0, 1], [0.5, 0]),
       transform: [
-        { translateY: floatingShapeY + selectionOffset.get() },
+        { translateY: floatingShapeY + selectionOffset.get() + barScaleOffset },
         { scaleX: interpolate(progress, [0, 1], [(width + 4) / width, targetWidth / width]) },
-        { scaleY: interpolate(progress, [0, 1], [1, selectionHeight / shapeHeight]) },
+        {
+          scaleY: interpolate(
+            progress,
+            [0, 1],
+            [activeBarHeight / shapeHeight, selectionHeight / shapeHeight],
+          ),
+        },
       ],
     };
   });
@@ -448,6 +484,58 @@ export default function Home() {
   const cardColumnWidth =
     (Math.min(width, layout === 'focus' ? 680 : 1200) - space.md * 2) / columns;
   const listCards = layout === 'list';
+  const folderPathMap = useMemo(() => buildFolderPathMap(data.folders), [data.folders]);
+  const parsedQuery = useMemo(() => parseSearchQuery(query), [query]);
+  const hasSearch =
+    parsedQuery.tokens.length > 0 ||
+    parsedQuery.tagTokens.length > 0 ||
+    parsedQuery.typeTokens.length > 0;
+
+  const { items, matchMap } = useMemo(() => {
+    const results: SavedItem[] = [];
+    const matches = new Map<string, SearchMatchResult>();
+
+    for (const item of data.items) {
+      if (folder && item.folderId !== folder) continue;
+      if (filter === 'pinned' && !item.isPinned) continue;
+      if (
+        !['all', 'pinned'].includes(filter) &&
+        item.type !== filter &&
+        !(filter === 'link' && item.type.endsWith('_post'))
+      )
+        continue;
+
+      if (!hasSearch) {
+        results.push(item);
+        continue;
+      }
+
+      const evaluation = evaluateItemSearch(item, parsedQuery, folderPathMap);
+      if (evaluation.matched) {
+        results.push(item);
+        matches.set(item.id, evaluation);
+      }
+    }
+
+    results.sort((a, b) => {
+      const pinDiff = Number(b.isPinned) - Number(a.isPinned);
+      if (pinDiff) return pinDiff;
+
+      if (hasSearch) {
+        const scoreDiff = (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0);
+        if (scoreDiff) return scoreDiff;
+      }
+
+      return sort === 'title'
+        ? a.title.localeCompare(b.title)
+        : sort === 'oldest'
+          ? a.createdAt - b.createdAt
+          : b.createdAt - a.createdAt;
+    });
+
+    return { items: results, matchMap: matches };
+  }, [data.items, folder, filter, hasSearch, parsedQuery, folderPathMap, sort]);
+
   const renderCollectionEntry = useCallback<ListRenderItem<FeedEntry<SavedItem>>>(
     ({ item: entry }) => (
       <View style={{ alignItems: 'center' }}>
@@ -468,44 +556,32 @@ export default function Home() {
             selected={selectedSet.has(entry.item.id)}
             onSelect={toggleCard}
             onMenu={showContext}
+            searchQuery={hasSearch ? query : undefined}
+            highlightTerms={
+              hasSearch
+                ? matchMap.get(entry.item.id)?.terms || parsedQuery.highlightTerms
+                : undefined
+            }
+            matchContext={hasSearch ? matchMap.get(entry.item.id)?.context : undefined}
           />
         )}
       </View>
     ),
-    [cardColumnWidth, colors, hiddenId, listCards, selectedSet, selecting, showContext, toggleCard],
+    [
+      cardColumnWidth,
+      colors,
+      hasSearch,
+      hiddenId,
+      listCards,
+      matchMap,
+      parsedQuery.highlightTerms,
+      query,
+      selectedSet,
+      selecting,
+      showContext,
+      toggleCard,
+    ],
   );
-
-  const items = useMemo(() => {
-    const search = query.toLowerCase();
-
-    return data.items
-      .filter((item) => {
-        if (folder && item.folderId !== folder) return false;
-        if (filter === 'pinned' && !item.isPinned) return false;
-        if (
-          !['all', 'pinned'].includes(filter) &&
-          item.type !== filter &&
-          !(filter === 'link' && item.type.endsWith('_post'))
-        )
-          return false;
-
-        return (
-          !search ||
-          `${item.title} ${item.tags.join(' ')} ${item.type === 'secret' || item.type === 'credential' ? '' : itemText(item)}`
-            .toLowerCase()
-            .includes(search)
-        );
-      })
-      .sort(
-        (a, b) =>
-          Number(b.isPinned) - Number(a.isPinned) ||
-          (sort === 'title'
-            ? a.title.localeCompare(b.title)
-            : sort === 'oldest'
-              ? a.createdAt - b.createdAt
-              : b.createdAt - a.createdAt),
-      );
-  }, [data.items, folder, filter, query, sort]);
   useEffect(() => {
     if (!motionEnabled.get()) return;
     const timer = setTimeout(() => motionEnabled.set(false), 340);
@@ -573,6 +649,7 @@ export default function Home() {
     >
       <View>
         <CollectionSearch
+          inputRef={searchRef}
           label={folderName ? `Search ${folderName}` : 'Search saves'}
           placeholder={folderName ? `Search ${folderName}\u2026` : 'Find it again\u2026'}
           value={query}
@@ -1156,7 +1233,6 @@ export default function Home() {
               left: 0,
               right: 0,
               bottom: 0,
-              height: captureHeight,
               flexDirection: 'row',
               maxWidth: 720,
               marginHorizontal: 'auto',

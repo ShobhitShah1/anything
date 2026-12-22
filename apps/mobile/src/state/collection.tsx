@@ -51,6 +51,30 @@ function subscribeCollection(listener: () => void) {
   return () => collectionListeners.delete(listener);
 }
 
+function needsLinkPreviewRetry(item: SavedItem): boolean {
+  if (item.type === 'link') {
+    return (
+      !item.description && (!item.title || [item.domain, item.url, 'Link'].includes(item.title))
+    );
+  }
+  if (item.type === 'reddit_post') {
+    return (
+      !item.content &&
+      (!item.title ||
+        item.title === item.subreddit ||
+        ['Reddit', 'reddit.com', 'Reddit post'].includes(item.title))
+    );
+  }
+  if (item.type === 'x_post') {
+    return !item.content || /^Post by @\w+ on X$|^Post on X$/u.test(item.content);
+  }
+  if (item.type === 'instagram_post') {
+    return !item.caption;
+  }
+
+  return false;
+}
+
 const collectionSnapshot = () => (hydrated ? current.current : null);
 
 function publishCollection(data: CollectionData) {
@@ -248,6 +272,8 @@ function useCollectionState(shareOnly: boolean) {
 
   const previewQueue = useRef<{ item: SavedItem; forceFresh: boolean }[]>([]);
   const previewWorkers = useRef(0);
+  const previewRetriedAtRef = useRef(new Map<string, number>());
+
   const enrich = useCallback(
     (items: SavedItem[], forceFresh = false) => {
       previewQueue.current.push(
@@ -266,6 +292,7 @@ function useCollectionState(shareOnly: boolean) {
 
             if (!url) continue;
 
+            previewRetriedAtRef.current.set(item.id, Date.now());
             const preview = await fetchLinkPreview(url, forceFresh);
 
             if (forceFresh && preview.error)
@@ -292,6 +319,38 @@ function useCollectionState(shareOnly: boolean) {
     },
     [commit, setError],
   );
+
+  useEffect(() => {
+    if (shareOnly || !ready) return;
+
+    const runBackgroundRecovery = () => {
+      if (AppState.currentState !== 'active') return;
+      const now = Date.now();
+      const all = current.current.items;
+      const pendingLinks = all
+        .filter((item) => {
+          if (!needsLinkPreviewRetry(item)) return false;
+          const lastTried = previewRetriedAtRef.current.get(item.id) ?? 0;
+
+          return now - lastTried > 30_000;
+        })
+        .slice(0, 6);
+
+      if (pendingLinks.length) {
+        enrich(pendingLinks);
+      }
+    };
+
+    const initialTimer = setTimeout(runBackgroundRecovery, 900);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') runBackgroundRecovery();
+    });
+
+    return () => {
+      clearTimeout(initialTimer);
+      sub.remove();
+    };
+  }, [enrich, ready, shareOnly]);
   const capture = useCallback(
     async (text: string, linksOnly = false, folderId?: string, quiet = false) => {
       let created: SavedItem[] = [];
@@ -418,8 +477,7 @@ function useCollectionState(shareOnly: boolean) {
   const pro =
     !!uid && ((membership?.uid === uid && membership.active) || (__DEV__ && devProUid === uid));
   const adsEligible = !!uid && membership?.uid === uid && membership.adsEligible === true;
-  const captureWithoutAds = __DEV__ && process.env.EXPO_PUBLIC_ANYTHING_CAPTURE_NO_ADS === '1';
-  const showAds = !captureWithoutAds && canShowAds({ shareOnly, authReady, uid, pro, adsEligible });
+  const showAds = !__DEV__ && canShowAds({ shareOnly, authReady, uid, pro, adsEligible });
 
   return {
     data,
