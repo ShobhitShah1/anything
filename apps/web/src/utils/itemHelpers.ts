@@ -1,15 +1,43 @@
 import type { SavedItem } from '../types';
 
 export function matchesSaveSearch(item: SavedItem, query: string): boolean {
-  if (!query) return true;
-  if (item.title?.toLowerCase().includes(query)) return true;
-  if (item.tags?.some((tag) => tag.toLowerCase().includes(query))) return true;
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) return true;
 
-  const text =
-    ('content' in item && item.content) ||
-    ('description' in item && item.description) ||
-    ('authorHandle' in item && item.authorHandle);
-  return typeof text === 'string' && text.toLowerCase().includes(query);
+  const parts: string[] = [item.title || '', ...(item.tags || []), item.type];
+  if ('content' in item && item.content) parts.push(item.content);
+  if ('description' in item && item.description) parts.push(item.description);
+  if ('caption' in item && item.caption) parts.push(item.caption);
+  if ('url' in item && item.url) parts.push(item.url);
+  if ('domain' in item && item.domain) parts.push(item.domain);
+  if ('postUrl' in item && item.postUrl) parts.push(item.postUrl);
+  if ('authorName' in item && item.authorName) parts.push(item.authorName);
+  if ('authorHandle' in item && item.authorHandle) parts.push(item.authorHandle);
+  if ('subreddit' in item && item.subreddit) parts.push(item.subreddit);
+  if ('author' in item && item.author) parts.push(item.author);
+  if ('flair' in item && item.flair) parts.push(item.flair);
+  if ('handle' in item && item.handle) parts.push(item.handle);
+  if ('language' in item && item.language) parts.push(item.language);
+  if ('code' in item && item.code) parts.push(item.code);
+  if ('username' in item && item.username) parts.push(item.username);
+  if ('notes' in item && item.notes) parts.push(item.notes);
+  if ('category' in item && item.category) parts.push(item.category.replace(/_/g, ' '));
+  if ('checklist' in item && item.checklist?.length) {
+    parts.push(...item.checklist.map((entry) => entry.text));
+  }
+  if ('files' in item && item.files?.length) {
+    for (const file of item.files) {
+      parts.push(file.path, file.language, file.code);
+    }
+  }
+
+  const haystack = parts.join(' ').toLowerCase();
+  const tokens = trimmed.split(/\s+/u).filter(Boolean);
+  return tokens.every((token) =>
+    token.startsWith('#') && token.length > 1
+      ? item.tags?.some((tag) => tag.toLowerCase().includes(token.slice(1))) || haystack.includes(token)
+      : haystack.includes(token),
+  );
 }
 
 export function itemText(item: SavedItem): string {
