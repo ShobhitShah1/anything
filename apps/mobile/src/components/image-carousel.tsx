@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { X } from 'lucide-react-native';
 import Animated, {
   Extrapolation,
@@ -11,9 +11,10 @@ import Animated, {
   useReducedMotion,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { AdaptiveImage } from './adaptive-image';
 import { useCollection } from '../state/collection';
-import { radius } from '../theme';
+import { radius, space } from '../theme';
 
 type Photo = { uri: string; ratio?: number };
 
@@ -25,6 +26,7 @@ function Slide({
   height,
   pitch,
   scrollX,
+  sharedTransitionTag,
   onRemove,
 }: {
   photo: Photo;
@@ -34,6 +36,7 @@ function Slide({
   height: number;
   pitch: number;
   scrollX: SharedValue<number>;
+  sharedTransitionTag?: string;
   onRemove?: () => void;
 }) {
   const { colors } = useCollection();
@@ -41,12 +44,9 @@ function Slide({
     const range = [(index - 1) * pitch, index * pitch, (index + 1) * pitch];
 
     return {
-      opacity: interpolate(scrollX.value, range, [0.82, 1, 0.82], Extrapolation.CLAMP),
+      opacity: interpolate(scrollX.value, range, [0.92, 1, 0.92], Extrapolation.CLAMP),
       transform: [
-        { perspective: 900 },
-        { rotateY: `${interpolate(scrollX.value, range, [8, 0, -8], Extrapolation.CLAMP)}deg` },
-        { translateY: interpolate(scrollX.value, range, [6, 0, 6], Extrapolation.CLAMP) },
-        { scale: interpolate(scrollX.value, range, [0.92, 1, 0.92], Extrapolation.CLAMP) },
+        { scale: interpolate(scrollX.value, range, [0.96, 1, 0.96], Extrapolation.CLAMP) },
       ],
     };
   });
@@ -62,6 +62,8 @@ function Slide({
           uri={photo.uri}
           ratio={photo.ratio}
           width={width}
+          animateLayout={false}
+          sharedTransitionTag={sharedTransitionTag}
           priority="high"
           style={{ borderRadius: radius.card, backgroundColor: 'transparent', overflow: 'hidden' }}
         />
@@ -93,35 +95,61 @@ function Slide({
 export function ImageCarousel({
   photos,
   width,
+  sharedTransitionTag,
   onRemove,
 }: {
   photos: Photo[];
   width: number;
+  sharedTransitionTag?: string;
   onRemove?: (index: number) => void;
 }) {
   const { colors } = useCollection();
+  const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const ref = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const scrollX = useSharedValue(0);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const activeShared = useSharedValue(0);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const activeIndex = Math.min(selectedIndex, Math.max(0, photos.length - 1));
   const multiple = photos.length > 1;
-  const slideWidth = width * (multiple ? 0.88 : 1);
-  const gap = 4;
+  const slideWidth = width;
+  const bleed = multiple ? Math.min(space.lg, Math.max(0, (windowWidth - width) / 2)) : 0;
+  const gap = multiple ? Math.max(12, Math.ceil(bleed) + 6) : 0;
   const pitch = slideWidth + gap;
   const height = Math.max(0, ...photos.map(({ ratio }) => slideWidth / (ratio || 4 / 3)));
+  const syncIndex = (next: number) => {
+    setSelectedIndex((current) => (current === next ? current : next));
+  };
   const onScroll = useAnimatedScrollHandler({
     onScroll: ({ contentOffset }) => {
       scrollX.value = contentOffset.x;
+      if (pitch <= 0 || photos.length <= 1) return;
+      const next = Math.max(0, Math.min(Math.round(contentOffset.x / pitch), photos.length - 1));
+      if (next !== activeShared.value) {
+        activeShared.value = next;
+        scheduleOnRN(syncIndex, next);
+      }
     },
   });
 
+  const prevLayout = useRef({ length: photos.length, pitch });
   useEffect(() => {
-    setActiveIndex(0);
-    scrollX.set(0);
-    const frame = requestAnimationFrame(() => ref.current?.scrollTo({ x: 0, animated: false }));
+    const prev = prevLayout.current;
+    prevLayout.current = { length: photos.length, pitch };
+    if (prev.length === photos.length && prev.pitch === pitch) return;
+
+    const frame = requestAnimationFrame(() => {
+      const clamped = Math.min(activeShared.get(), Math.max(0, photos.length - 1));
+      activeShared.set(clamped);
+      if (pitch > 0) {
+        const targetX = clamped * pitch;
+        scrollX.set(targetX);
+        ref.current?.scrollTo({ x: targetX, animated: false });
+      }
+    });
 
     return () => cancelAnimationFrame(frame);
-  }, [photos.length, pitch, scrollX]);
+  }, [activeShared, photos.length, pitch, scrollX]);
 
   if (!photos.length) return null;
 
@@ -137,15 +165,23 @@ export function ImageCarousel({
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{
-          paddingHorizontal: (width - slideWidth) / 2,
+          paddingHorizontal: bleed,
           gap,
           alignItems: 'center',
         }}
-        style={{ width, height, overflow: 'visible' }}
+        style={{
+          width: width + bleed * 2,
+          marginHorizontal: -bleed,
+          height,
+        }}
         onMomentumScrollEnd={({ nativeEvent }) => {
-          const position = Math.round(nativeEvent.contentOffset.x / pitch);
-
-          setActiveIndex(Math.max(0, Math.min(position, photos.length - 1)));
+          if (pitch <= 0) return;
+          const position = Math.max(
+            0,
+            Math.min(Math.round(nativeEvent.contentOffset.x / pitch), photos.length - 1),
+          );
+          activeShared.set(position);
+          syncIndex(position);
         }}
       >
         {photos.map((photo, index) => (
@@ -158,6 +194,7 @@ export function ImageCarousel({
             height={height}
             pitch={pitch}
             scrollX={scrollX}
+            sharedTransitionTag={index === 0 && activeIndex === 0 ? sharedTransitionTag : undefined}
             onRemove={onRemove ? () => onRemove(index) : undefined}
           />
         ))}
@@ -186,8 +223,8 @@ export function ImageCarousel({
                 accessibilityLabel={`Show photo ${index + 1}`}
                 accessibilityState={{ selected: activeIndex === index }}
                 onPress={() => {
-                  setActiveIndex(index);
-                  scrollX.set(index * pitch);
+                  activeShared.set(index);
+                  setSelectedIndex(index);
                   ref.current?.scrollTo({ x: index * pitch, animated: true });
                 }}
                 style={{

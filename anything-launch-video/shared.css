@@ -1,0 +1,142 @@
+:root {
+  --dark: #101011;
+  --dark-surface: #17171a;
+  --dark-elevated: #1e1e23;
+  --dark-line: rgba(240, 238, 230, 0.13);
+  --light: #f5f4f0;
+  --light-surface: #ffffff;
+  --light-line: rgba(38, 40, 46, 0.13);
+  --ink-light: #f0eee6;
+  --ink-light-muted: #9e9d96;
+  --ink-dark: #191a1f;
+  --ink-dark-muted: #6f7077;
+  --accent: #485c8a;
+  --accent-bright: #6780ba;
+  --accent-soft: rgba(72, 92, 138, 0.18);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  user-select: none;
+}
+
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.stage-dark {
+  background: var(--dark);
+  color: var(--ink-light);
+}
+
+.stage-light {
+  background: var(--light);
+  color: var(--ink-dark);
+}
+
+.stage-accent {
+  background: var(--accent);
+  color: var(--light);
+}
+
+.center-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+  z-index: 20;
+}
+
+.center-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.center-mark.on-light img {
+  filter: brightness(0.14) contrast(1.25);
+}
+
+.center-mark.on-accent img {
+  filter: brightness(1.15) contrast(1.1);
+}
+
+.serif-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.kbd-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  color: var(--ink-light);
+}
+
+.kbd-cap.pressed {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--accent);
+  border-color: var(--accent-bright);
+  color: #fff;
+}
+
+/* Subtle CRT / editorial grain & vignette */
+.vignette-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.52) 100%);
+  z-index: 5;
+}
+
+.pixel-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+  z-index: 1;
+}
+
+.pixel-grid-bg.light {
+  background-image: radial-gradient(rgba(25, 26, 31, 0.07) 1.5px, transparent 1.5px);
+}

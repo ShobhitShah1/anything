@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .stage-cobalt {
+    background: radial-gradient(circle at 50% 45%, #3d5284 0%, #263458 55%, #161d31 100%);
+    color: #f5f4f0;
+  }
+  .wheel-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 720px;
+    height: 820px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 18%,
+      #000 39%,
+      transparent 43%,
+      transparent 57%,
+      #000 61%,
+      #000 82%,
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 18%,
+      #000 39%,
+      transparent 43%,
+      transparent 57%,
+      #000 61%,
+      #000 82%,
+      transparent 100%
+    );
+  }
+  .wheel-track {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 34px;
+    will-change: transform;
+  }
+  .wheel-word {
+    font-size: 64px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: rgba(245, 244, 240, 0.35);
+    white-space: nowrap;
+  }
+  .side-meta {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: 17px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(245, 244, 240, 0.78);
+    line-height: 2.1;
+  }
+  .side-meta.left { left: 130px; text-align: left; }
+  .side-meta.right { right: 130px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="stage stage-cobalt">
+  <div class="pixel-grid-bg"></div>
+  <div class="center-mark on-accent" id="mark"><img src="assets/anything-mark.png" alt=""></div>
+
+  <div class="wheel-wrap">
+    <div class="wheel-track" id="track">
+      <div class="wheel-word">Capture</div>
+      <div class="wheel-word">Organize</div>
+      <div class="wheel-word">Pin</div>
+      <div class="wheel-word">Search</div>
+      <div class="wheel-word">Tag</div>
+      <div class="wheel-word">Sync</div>
+      <div class="wheel-word">Backup</div>
+      <div class="wheel-word">Keep</div>
+    </div>
+  </div>
+
+  <div class="side-meta left" id="leftMeta">
+    LOCAL-FIRST<br>
+    JSON BACKUP<br>
+    ZERO CLUTTER
+  </div>
+  <div class="side-meta right" id="rightMeta">
+    WEB APP<br>
+    ANDROID SHARE<br>
+    CHROME EXTENSION
+  </div>
+</div>
+
+<script type="module">
+import { clamp, lerp, easeInOutCubic, preloadAssets } from './shared.js';
+
+const track = document.getElementById('track');
+const words = Array.from(track.querySelectorAll('.wheel-word'));
+const markEl = document.getElementById('mark');
+const leftMeta = document.getElementById('leftMeta');
+const rightMeta = document.getElementById('rightMeta');
+
+window.film = {
+  duration: 1.606,
+  ready: preloadAssets(['assets/anything-mark.png']),
+  frame(t) {
+    const p = easeInOutCubic(clamp(t / 1.55));
+    const y = lerp(300, -300, p);
+    track.style.transform = `translateY(${y.toFixed(1)}px)`;
+
+    words.forEach((w, i) => {
+      const itemOffset = (i - 3.5) * 98 + y;
+      const dist = Math.abs(itemOffset);
+      const isFocused = dist >= 65 && dist <= 165;
+      w.style.color = isFocused ? '#ffffff' : 'rgba(245, 244, 240, 0.36)';
+      w.style.transform = `scale(${isFocused ? 1.07 : 0.98})`;
+    });
+
+    markEl.style.transform = `translate(-50%, -50%) scale(${lerp(0.96, 1.08, Math.sin(clamp(t / 1.6) * Math.PI)).toFixed(4)})`;
+    leftMeta.style.opacity = clamp(t / 0.25);
+    rightMeta.style.opacity = clamp(t / 0.25);
+  }
+};
+</script>
+</body>
+</html>

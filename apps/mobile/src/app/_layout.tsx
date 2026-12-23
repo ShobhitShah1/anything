@@ -1,4 +1,4 @@
-import { Stack, useSegments } from 'expo-router';
+import { Stack, useIsFocused, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -11,10 +11,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import * as SystemUI from 'expo-system-ui';
 import { NavigationBar } from 'expo-navigation-bar';
-import { useReducedMotion } from 'react-native-reanimated';
+import { SharedTransitionBoundary, useReducedMotion } from 'react-native-reanimated';
 import { CollectionProvider, useCollection } from '../state/collection';
 import { Feedback, FeedbackHost } from '../components/feedback';
 import { UpdateNotice } from '../components/update-notice';
@@ -28,6 +28,17 @@ import { hasPro } from '../utils/billing-config';
 import { confirmedFreeAccount } from '../utils/ad-eligibility';
 import { isInterstitialShowing, syncAdsEligibility, warmAds } from '../services/ads';
 import AndroidLaunch from '../../modules/anything-launch';
+
+function ScreenTransitionBoundary({ children }: { children: ReactNode }) {
+  const focused = useIsFocused();
+  const reducedMotion = useReducedMotion();
+
+  return (
+    <SharedTransitionBoundary isActive={focused && !reducedMotion}>
+      {children}
+    </SharedTransitionBoundary>
+  );
+}
 
 function Routes() {
   const state = useCollection();
@@ -247,11 +258,17 @@ function Routes() {
       <StatusBar style={dark ? 'light' : 'dark'} />
       <NavigationBar style={dark ? 'light' : 'dark'} />
       <Stack
+        screenLayout={({ children }) => (
+          <ScreenTransitionBoundary>{children}</ScreenTransitionBoundary>
+        )}
         screenOptions={{
           contentStyle: { backgroundColor: colors.canvas },
           headerStyle: { backgroundColor: colors.canvas },
           headerTintColor: colors.ink,
           headerShadowVisible: false,
+          headerTransparent: true,
+          headerTitle: '',
+          headerBackVisible: false,
           statusBarStyle: dark ? 'light' : 'dark',
           headerTitleStyle: { fontSize: 18, fontWeight: '500' },
           headerBackButtonDisplayMode: 'minimal',
@@ -276,7 +293,12 @@ function Routes() {
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen
           name="subscription"
-          options={{ title: 'Anything Pro', presentation: 'modal' }}
+          options={{
+            title: 'Anything Pro',
+            presentation: 'modal',
+            headerTransparent: false,
+            headerBackVisible: true,
+          }}
         />
         <Stack.Screen name="folders" options={{ title: 'Folders' }} />
         <Stack.Screen name="folder/[id]" options={{ title: 'Folder' }} />

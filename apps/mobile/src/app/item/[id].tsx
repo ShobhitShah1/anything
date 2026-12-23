@@ -134,7 +134,9 @@ export default function ItemDetail() {
         : [{ path: 'snippet', code: item.code, language: item.language }];
       const activeFile =
         files.find((f) => f.path === activeCodePath) ||
-        files.find((f) => countMatchesInText(f.code, terms) > 0 || countMatchesInText(f.path, terms) > 0) ||
+        files.find(
+          (f) => countMatchesInText(f.code, terms) > 0 || countMatchesInText(f.path, terms) > 0,
+        ) ||
         files[0];
       if (activeFile) {
         const lineIndex = activeFile.code
@@ -424,10 +426,7 @@ export default function ItemDetail() {
     }
 
     if (item.tags.length) {
-      const tagHits = item.tags.reduce(
-        (sum, tag) => sum + countMatchesInText(`#${tag}`, terms),
-        0,
-      );
+      const tagHits = item.tags.reduce((sum, tag) => sum + countMatchesInText(`#${tag}`, terms), 0);
       if (tagHits > 0) {
         totalMatches += tagHits;
         matchTargets.push('tags');
@@ -600,15 +599,26 @@ export default function ItemDetail() {
           </View>
         </View>
         {!!image && images.length > 1 ? (
-          <ImageCarousel key={id} photos={images} width={galleryWidth} />
+          <ImageCarousel
+            key={id}
+            photos={images}
+            width={galleryWidth}
+            sharedTransitionTag={`photo:${item.id}`}
+          />
         ) : !!image ? (
           <AdaptiveImage
             key={image}
+            sharedTransitionTag={`photo:${item.id}`}
+            width={galleryWidth}
+            animateLayout={false}
             uri={image}
             ratio={images[0]?.ratio || item.mediaAspectRatio}
-
             priority="high"
-            style={{ borderRadius: radius.card, backgroundColor: colors.paper, overflow: 'hidden' }}
+            style={{
+              borderRadius: radius.card,
+              backgroundColor: 'transparent',
+              overflow: 'hidden',
+            }}
           />
         ) : null}
         {(showTitle ||
@@ -880,7 +890,8 @@ export default function ItemDetail() {
                     allowFontScaling={false}
                     selectable
                     onLayout={({ nativeEvent }) => {
-                      matchAnchors.current.description = codeSectionY.current + nativeEvent.layout.y;
+                      matchAnchors.current.description =
+                        codeSectionY.current + nativeEvent.layout.y;
                     }}
                     style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}
                   >
@@ -1109,7 +1120,12 @@ export default function ItemDetail() {
                       }}
                     >
                       <Text allowFontScaling={false} style={{ color: colors.muted, ...type.small }}>
-                        {renderHighlightedTextNodes(`#${tag}`, terms, dark, getHighlightStyle(dark))}
+                        {renderHighlightedTextNodes(
+                          `#${tag}`,
+                          terms,
+                          dark,
+                          getHighlightStyle(dark),
+                        )}
                       </Text>
                     </View>
                   );

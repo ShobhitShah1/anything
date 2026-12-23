@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .headline-top, .headline-bottom {
+    position: absolute;
+    left: 50%;
+    width: 1500px;
+    text-align: center;
+    transform: translateX(-50%);
+    z-index: 15;
+    will-change: transform, opacity;
+  }
+  .headline-top {
+    top: 230px;
+    font-size: 94px;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+    color: var(--ink-dark);
+  }
+  .headline-bottom {
+    bottom: 225px;
+    font-size: 86px;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    color: var(--ink-dark);
+  }
+  .accent-italic {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--accent);
+  }
+  .pixel-wipe {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    grid-template-rows: repeat(14, 1fr);
+    z-index: 40;
+    pointer-events: none;
+  }
+  .px-cell {
+    background: var(--dark);
+    transform: scale(0);
+    will-change: transform;
+  }
+</style>
+</head>
+<body>
+<div class="stage stage-light">
+  <div class="pixel-grid-bg light"></div>
+  <div class="center-mark on-light" id="mark"><img src="assets/anything-mark.png" alt=""></div>
+
+  <div class="headline-top" id="topText"></div>
+  <div class="headline-bottom" id="botText"></div>
+
+  <div class="pixel-wipe" id="wipe"></div>
+</div>
+
+<script type="module">
+import { clamp, lerp, easeOutExpo, spring, segment, preloadAssets } from './shared.js';
+
+const wipeEl = document.getElementById('wipe');
+const cells = [];
+const COLS = 24, ROWS = 14;
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    const div = document.createElement('div');
+    div.className = 'px-cell';
+    wipeEl.appendChild(div);
+    // Diagonal + center-out wave delay
+    const diag = (c / COLS + r / ROWS) * 0.5;
+    cells.push({ el: div, diag });
+  }
+}
+
+const topEl = document.getElementById('topText');
+const botEl = document.getElementById('botText');
+const markEl = document.getElementById('mark');
+
+window.film = {
+  duration: 2.143,
+  ready: preloadAssets(['assets/anything-mark.png']),
+  frame(t) {
+    // 3 beats synced to 112 BPM (0.5357s each)
+    let beatStart = 0;
+    if (t < 0.536) {
+      topEl.innerHTML = '100 open tabs.';
+      botEl.innerHTML = '<span style="color:var(--ink-dark-muted);font-size:42px;font-weight:400;">afraid to close a single one</span>';
+      beatStart = 0;
+    } else if (t < 1.071) {
+      topEl.innerHTML = 'Links in your own DMs.';
+      botEl.innerHTML = '<span style="color:var(--ink-dark-muted);font-size:42px;font-weight:400;">buried across 6 different apps</span>';
+      beatStart = 0.536;
+    } else {
+      topEl.innerHTML = 'Saved everywhere.';
+      botEl.innerHTML = 'Found <span class="accent-italic">nowhere.</span>';
+      beatStart = 1.071;
+    }
+
+    const s = spring(t - beatStart, 24, 0.72);
+    const topY = lerp(26, 0, s);
+    const botY = lerp(-22, 0, s);
+    const op = clamp((t - beatStart) / 0.08);
+    topEl.style.opacity = op;
+    botEl.style.opacity = op;
+    topEl.style.transform = `translate(-50%, ${topY.toFixed(1)}px)`;
+    botEl.style.transform = `translate(-50%, ${botY.toFixed(1)}px)`;
+
+    // Subtle beat bounce on center mark
+    const markScale = lerp(1.12, 1.0, easeOutExpo(clamp((t - beatStart) / 0.25)));
+    markEl.style.transform = `translate(-50%, -50%) scale(${markScale.toFixed(4)})`;
+
+    // Pixel matrix wipe at end (1.66s -> 2.143s)
+    const wipeProg = segment(t, 1.66, 0.483);
+    for (const cell of cells) {
+      const p = clamp((wipeProg - cell.diag * 0.62) / 0.38);
+      cell.el.style.transform = `scale(${p > 0.01 ? (p * 1.04).toFixed(3) : 0})`;
+    }
+  }
+};
+</script>
+</body>
+</html>

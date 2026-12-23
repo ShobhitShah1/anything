@@ -37,12 +37,14 @@ const extensionLanguages: Record<string, string> = {
 
 export function languageFromPath(path: string) {
   const filename = path.trim().split(/[\\/]/).pop()?.toLowerCase() || '';
+
   return extensionLanguages[filename.split('.').pop() || filename] || 'text';
 }
 
 export function hasSupportedCodeExtension(path: string) {
   const filename = path.trim().split(/[\\/]/).pop()?.toLowerCase() || '';
   const extension = filename.includes('.') ? filename.split('.').pop() || '' : '';
+
   return Boolean(extension && extensionLanguages[extension]);
 }
 
@@ -53,5 +55,6 @@ export function codePreviewMarkdown(language: string, code: string) {
   for (const [run] of code.matchAll(/`+/g)) longestFence = Math.max(longestFence, run.length);
 
   const fence = '`'.repeat(longestFence + 1);
+
   return `${fence}${languageId}\n${code}\n${fence}`;
 }

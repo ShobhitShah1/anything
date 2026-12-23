@@ -3,11 +3,13 @@ import {
   Platform,
   StyleSheet,
   View,
+  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCollection } from '../state/collection';
 import { HeaderBackTitle } from './ui';
 
@@ -22,7 +24,12 @@ export function useScrollHeader(
   } = {},
 ) {
   const { colors, dark } = useCollection();
-  const topInset = useHeaderHeight();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const measuredHeaderHeight = useHeaderHeight();
+  const fallbackHeaderHeight =
+    insets.top + (Platform.OS === 'ios' ? (width > height ? 32 : 44) : 64);
+  const topInset = measuredHeaderHeight > 0 ? measuredHeaderHeight : fallbackHeaderHeight;
   const showCustomBlur = Platform.OS !== 'ios' && customBlur;
   const hasBlur = Platform.OS === 'ios' || showCustomBlur;
   const targetRef = useRef<ComponentRef<typeof View>>(null);

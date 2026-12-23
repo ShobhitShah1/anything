@@ -332,6 +332,7 @@ export function CardContextMenu({
                 item={item}
                 width={anchor.rect.width + 12}
                 list={anchor.list}
+                sharedTransition={false}
                 onMenu={() => {}}
                 onPreviewReady={previewReady}
               />

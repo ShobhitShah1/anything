@@ -1,18 +1,12 @@
 import { BlurTargetView } from 'expo-blur';
 import { useScrollHeader } from './use-scroll-header';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import Animated, {
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -105,24 +99,32 @@ export function CaptureEditor() {
     folder?: string;
     kind?: string;
   }>();
+  const state = useCollection();
+  const { data, colors, setError } = state;
+  const existing = data.items.find((item) => item.id === id);
+  const [draftId] = useState(() => randomUUID());
+  const transitionItemId = existing?.id || draftId;
+  const existingHasMedia = Boolean(existing?.attachments?.length || existing?.type === 'image');
   const navigation = useNavigation();
   const reducedMotion = useReducedMotion();
   const androidSlide = Platform.OS === 'android' && !reducedMotion;
+  const androidRevealSlide = androidSlide && !existingHasMedia;
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const slide = useSharedValue(androidSlide ? 1 : 0);
+  const { width, height } = useWindowDimensions();
+  const slide = useSharedValue(androidRevealSlide ? 1 : 0);
   const slideStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: slide.get() * (height + insets.top + insets.bottom) }],
   }));
   const hasEntered = useRef(false);
   useLayoutEffect(() => {
-    if (androidSlide && !hasEntered.current) {
+    if (androidRevealSlide && !hasEntered.current) {
       hasEntered.current = true;
       slide.set(withTiming(0, { duration: 280, easing: Easing.bezier(0.2, 0.75, 0.3, 1) }));
     }
-  }, [androidSlide, slide]);
+  }, [androidRevealSlide, slide]);
 
   const [allowRemove, setAllowRemove] = useState(false);
+  const skipSlideOnLeave = useRef(false);
   const unmounted = useRef(false);
   useEffect(() => {
     return () => {
@@ -145,6 +147,7 @@ export function CaptureEditor() {
 
   const leaving = useRef(false);
   const dispatched = useRef(false);
+  const hasImagesRef = useRef(existingHasMedia);
   usePreventRemove(androidSlide && !allowRemove, ({ repeat }) => {
     if (leaving.current) return;
     leaving.current = true;
@@ -154,6 +157,13 @@ export function CaptureEditor() {
       setAllowRemove(true);
       repeat();
     };
+    if (skipSlideOnLeave.current || (existingHasMedia && hasImagesRef.current)) {
+      void dismissKeyboard().finally(() => {
+        if (!unmounted.current) leave();
+      });
+
+      return;
+    }
     const animateClose = async () => {
       await dismissKeyboard();
       if (unmounted.current) return;
@@ -176,9 +186,6 @@ export function CaptureEditor() {
     if (navigation.isFocused()) router.back();
     else closing.current = false;
   }, [dismissKeyboard, navigation]);
-  const state = useCollection();
-  const { data, colors, setError } = state;
-  const existing = data.items.find((item) => item.id === id);
   const screenTitle = existing ? 'Edit find' : 'Keep something';
   const {
     targetRef,
@@ -241,7 +248,8 @@ export function CaptureEditor() {
   const [tagDraft, setTagDraft] = useState('');
   const [folderChoice, setFolderChoice] = useState<{ picked: boolean; id?: string }>(() => {
     const initial =
-      existing?.folderId || (data.folders.some((value) => value.id === folder) ? folder : undefined);
+      existing?.folderId ||
+      (data.folders.some((value) => value.id === folder) ? folder : undefined);
 
     return { picked: Boolean(existing || initial), id: initial };
   });
@@ -310,6 +318,10 @@ export function CaptureEditor() {
   }, [existing?.id, existing?.type, setError]);
   const saveBarHeight = 58 + insets.bottom;
   const [imageViewportWidth, setImageViewportWidth] = useState(0);
+  const effectiveImageWidth = imageViewportWidth || Math.min(width, 720) - space.lg * 2;
+  useEffect(() => {
+    hasImagesRef.current = images.length > 0;
+  }, [images.length]);
   const wordCount = text.trim() ? text.trim().split(/\s+/u).length : 0;
   const hasInput =
     kind === 'credential'
@@ -535,9 +547,13 @@ export function CaptureEditor() {
         ...new Set([...tags, tagDraft].map((tag) => tag.trim()).filter(Boolean)),
       ].slice(0, 30);
 
+      const savedItems: SavedItem[] = [];
+      const singleNewItemId = !existing && items.length === 1 ? draftId : undefined;
+
       for (const entry of items) {
         let item = {
           ...entry,
+          id: singleNewItemId || entry.id,
           title: title.trim() && items.length === 1 ? title.trim() : entry.title,
           tags: cleanTags,
           folderId,
@@ -578,6 +594,7 @@ export function CaptureEditor() {
           });
         }
         await state.save(item);
+        savedItems.push(item);
         if (existing?.type === 'credential' && item.type !== 'credential')
           await deleteLocalCredential(existing.id);
       }
@@ -589,8 +606,13 @@ export function CaptureEditor() {
             ? 'Saved to your collection'
             : `Saved ${items.length} finds`,
       );
-      if (!existing && items.length === 1) {
-        router.replace({ pathname: '/item/[id]', params: { id: items[0].id } });
+      if (!existing && savedItems.length === 1) {
+        if (images.length > 0) {
+          await dismissKeyboard();
+          if (unmounted.current) return;
+          skipSlideOnLeave.current = true;
+        }
+        router.replace({ pathname: '/item/[id]', params: { id: savedItems[0].id } });
       } else {
         await close();
       }
@@ -660,761 +682,803 @@ export function CaptureEditor() {
     />
   );
   const editor = (
-    <BlurTargetView ref={targetRef} style={{ flex: 1, backgroundColor: colors.canvas }}>
-      {!androidSlide && (
-        <Stack.Screen
-          options={{ ...headerOptions, headerLeft: () => backButton, headerRight: () => pinButton }}
-        />
-      )}
-      <KeyboardAwareScrollView
-        contentInsetAdjustmentBehavior="never"
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        scrollIndicatorInsets={{ top: topInset }}
-        keyboardShouldPersistTaps="handled"
-        style={{ flex: 1, marginBottom: saveBarHeight }}
-        bottomOffset={78}
-        contentContainerStyle={{
-          paddingHorizontal: space.lg,
-          paddingTop: topInset + 4,
-          gap: 16,
-          paddingBottom: space.lg,
-          maxWidth: 720,
-          width: '100%',
-          alignSelf: 'center',
-        }}
-      >
-        {!existing && (
-          <FilterChips
-            edgeInset={space.lg}
-            value={kind}
-            onSelect={setKind}
-            options={saveKinds.map((value) => ({
-              value,
-              label: value === 'auto' ? 'Anything' : value[0].toUpperCase() + value.slice(1),
-            }))}
-          />
-        )}
-        <View
-          style={{
-            paddingBottom: 2,
-            borderBottomWidth: 0.5,
-            borderBottomColor: colors.line,
-          }}
-        >
-          <Field
-            accessibilityLabel="Title (optional)"
-            placeholder={kind === 'code' ? 'Code title' : 'Title'}
-            value={title}
-            onChangeText={setTitle}
-            editable={!busy}
-            maxLength={200}
-            style={{
-              ...type.title,
-              fontWeight: '700',
-              backgroundColor: 'transparent',
-              paddingHorizontal: 0,
-              paddingTop: 5,
-              paddingBottom: 3,
-              includeFontPadding: false,
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <BlurTargetView ref={targetRef} style={{ flex: 1 }}>
+        {!androidSlide && (
+          <Stack.Screen
+            options={{
+              ...headerOptions,
+              headerLeft: () => backButton,
+              headerRight: () => pinButton,
             }}
           />
-          {kind === 'auto' && images.length > 0 && (
-            <View
-              onLayout={({ nativeEvent }) => setImageViewportWidth(nativeEvent.layout.width)}
-              style={{ paddingTop: 10 }}
-            >
-              <ImageCarousel
-                photos={images}
-                width={imageViewportWidth}
-                onRemove={(index) => setImages((current) => current.filter((_, i) => i !== index))}
-              />
-            </View>
+        )}
+        <KeyboardAwareScrollView
+          contentInsetAdjustmentBehavior="never"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          scrollIndicatorInsets={{ top: topInset }}
+          keyboardShouldPersistTaps="handled"
+          style={{ flex: 1, marginBottom: saveBarHeight }}
+          bottomOffset={78}
+          contentContainerStyle={{
+            paddingHorizontal: space.lg,
+            paddingTop: topInset + 4,
+            gap: 16,
+            paddingBottom: space.lg,
+            maxWidth: 720,
+            width: '100%',
+            alignSelf: 'center',
+          }}
+        >
+          {!existing && (
+            <FilterChips
+              edgeInset={space.lg}
+              value={kind}
+              onSelect={setKind}
+              options={saveKinds.map((value) => ({
+                value,
+                label: value === 'auto' ? 'Anything' : value[0].toUpperCase() + value.slice(1),
+              }))}
+            />
           )}
-          {kind === 'auto' && renderKind === 'code' ? (
-            <View style={{ paddingVertical: 8, gap: 8 }}>
-              <Field
-                accessibilityLabel="Detected code content"
-                placeholder="Write or paste code…"
-                value={text}
-                onChangeText={setText}
-                editable={!busy}
-                multiline
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={{
-                  minHeight: 230,
-                  textAlignVertical: 'top',
-                  fontFamily: fonts.mono,
-                  fontSize: 14,
-                  lineHeight: 23,
-                  color: colors.ink,
-                  backgroundColor: colors.canvas,
-                  paddingHorizontal: 0,
-                  paddingVertical: 10,
-                }}
-              />
-              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                {text ? `${text.split('\n').length} lines of code` : 'Code detected'}
-              </Text>
-            </View>
-          ) : kind === 'image' ? (
-            <View
-              onLayout={({ nativeEvent }) => setImageViewportWidth(nativeEvent.layout.width)}
-              style={{ paddingVertical: 12 }}
-            >
-              {images.length > 0 && (
+          <View
+            style={{
+              paddingBottom: 2,
+              borderBottomWidth: 0.5,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <Field
+              accessibilityLabel="Title (optional)"
+              placeholder={kind === 'code' ? 'Code title' : 'Title'}
+              value={title}
+              onChangeText={setTitle}
+              editable={!busy}
+              maxLength={200}
+              style={{
+                ...type.title,
+                fontWeight: '700',
+                backgroundColor: 'transparent',
+                paddingHorizontal: 0,
+                paddingTop: 5,
+                paddingBottom: 3,
+                includeFontPadding: false,
+              }}
+            />
+            {kind === 'auto' && images.length > 0 && (
+              <Animated.View
+                entering={
+                  !existing && !reducedMotion
+                    ? FadeIn.duration(200).easing(Easing.bezier(0.22, 1, 0.36, 1))
+                    : undefined
+                }
+                onLayout={({ nativeEvent }) => setImageViewportWidth(nativeEvent.layout.width)}
+                style={{ paddingTop: 10 }}
+              >
                 <ImageCarousel
                   photos={images}
-                  width={imageViewportWidth}
+                  width={effectiveImageWidth}
+                  sharedTransitionTag={`photo:${transitionItemId}`}
                   onRemove={(index) =>
                     setImages((current) => current.filter((_, i) => i !== index))
                   }
                 />
-              )}
-              {!images.length && (
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                  Choose one or more images to keep.
-                </Text>
-              )}
-            </View>
-          ) : renderKind === 'markdown' && markdownPreview ? (
-            <View style={{ minHeight: 166, paddingVertical: 10 }}>
-              {text.trim() ? (
-                <MarkdownContent text={text} />
-              ) : (
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-                  Your Markdown preview will appear here.
-                </Text>
-              )}
-            </View>
-          ) : kind === 'checklist' ? (
-            <View style={{ paddingVertical: 8, gap: 8 }}>
-              {text.split('\n').map((line, index, lines) => (
-                <View
-                  key={index}
+              </Animated.View>
+            )}
+            {kind === 'auto' && renderKind === 'code' ? (
+              <View style={{ paddingVertical: 8, gap: 8 }}>
+                <Field
+                  accessibilityLabel="Detected code content"
+                  placeholder="Write or paste code…"
+                  value={text}
+                  onChangeText={setText}
+                  editable={!busy}
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   style={{
-                    minHeight: 48,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                    borderBottomWidth: 0.5,
-                    borderBottomColor: colors.line,
+                    minHeight: 230,
+                    textAlignVertical: 'top',
+                    fontFamily: fonts.mono,
+                    fontSize: 14,
+                    lineHeight: 23,
+                    color: colors.ink,
+                    backgroundColor: colors.canvas,
+                    paddingHorizontal: 0,
+                    paddingVertical: 10,
                   }}
-                >
-                  <View
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: 11,
-                      borderWidth: 1,
-                      borderColor: colors.line,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                      {index + 1}
-                    </Text>
-                  </View>
-                  <Field
-                    accessibilityLabel={`Checklist task ${index + 1}`}
-                    placeholder={index === 0 ? 'First thing to do' : 'Add another task'}
-                    value={line}
-                    onChangeText={(value) =>
-                      setText(lines.map((entry, row) => (row === index ? value : entry)).join('\n'))
-                    }
-                    editable={!busy}
-                    onSubmitEditing={() => setText((value) => `${value}\n`)}
-                    returnKeyType="next"
-                    style={{
-                      flex: 1,
-                      minHeight: 46,
-                      backgroundColor: 'transparent',
-                      paddingHorizontal: 0,
-                    }}
-                  />
-                  {lines.length > 1 && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove task ${index + 1}`}
-                      onPress={() => setText(lines.filter((_, row) => row !== index).join('\n'))}
-                      hitSlop={8}
-                    >
-                      <X size={16} color={colors.muted} />
-                    </Pressable>
-                  )}
-                </View>
-              ))}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add checklist task"
-                onPress={() => setText((value) => `${value}${value.endsWith('\n') ? '' : '\n'}`)}
-                style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 9 }}
-              >
-                <Plus size={17} color={colors.accent} />
-                <Text allowFontScaling={false} style={{ ...type.small, color: colors.accent }}>
-                  Add task
+                />
+                <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                  {text ? `${text.split('\n').length} lines of code` : 'Code detected'}
                 </Text>
-              </Pressable>
-            </View>
-          ) : kind === 'code' ? (
-            <View style={{ paddingVertical: 8, gap: 4 }}>
+              </View>
+            ) : kind === 'image' ? (
               <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  height: 34,
-                }}
+                onLayout={({ nativeEvent }) => setImageViewportWidth(nativeEvent.layout.width)}
+                style={{ paddingVertical: 12 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                  <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                    FILES
-                  </Text>
-                  <Text
-                    allowFontScaling={false}
-                    style={{ ...type.caption, color: colors.accent, fontFamily: fonts.mono }}
+                {images.length > 0 && (
+                  <Animated.View
+                    entering={
+                      !existing && !reducedMotion
+                        ? FadeIn.duration(200).easing(Easing.bezier(0.22, 1, 0.36, 1))
+                        : undefined
+                    }
                   >
-                    {String(codeFiles.length).padStart(2, '0')}
+                    <ImageCarousel
+                      photos={images}
+                      width={effectiveImageWidth}
+                      sharedTransitionTag={`photo:${transitionItemId}`}
+                      onRemove={(index) =>
+                        setImages((current) => current.filter((_, i) => i !== index))
+                      }
+                    />
+                  </Animated.View>
+                )}
+                {!images.length && (
+                  <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
+                    Choose one or more images to keep.
                   </Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  {codeFiles.length > 1 && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${activeCodeFile.path}`}
-                      onPress={removeCodeFile}
+                )}
+              </View>
+            ) : renderKind === 'markdown' && markdownPreview ? (
+              <View style={{ minHeight: 166, paddingVertical: 10 }}>
+                {text.trim() ? (
+                  <MarkdownContent text={text} />
+                ) : (
+                  <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
+                    Your Markdown preview will appear here.
+                  </Text>
+                )}
+              </View>
+            ) : kind === 'checklist' ? (
+              <View style={{ paddingVertical: 8, gap: 8 }}>
+                {text.split('\n').map((line, index, lines) => (
+                  <View
+                    key={index}
+                    style={{
+                      minHeight: 48,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      borderBottomWidth: 0.5,
+                      borderBottomColor: colors.line,
+                    }}
+                  >
+                    <View
                       style={{
-                        width: 36,
-                        height: 36,
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        borderWidth: 1,
+                        borderColor: colors.line,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <X size={16} color={colors.muted} />
-                    </Pressable>
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add code file"
-                    onPress={addCodeFile}
-                    style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                  >
-                    <Plus size={16} color={colors.accent} />
-                    <Text allowFontScaling={false} style={{ ...type.small, color: colors.accent }}>
-                      New file
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{
-                  height: 40,
-                  maxHeight: 40,
-                  flexGrow: 0,
-                  flexShrink: 0,
-                  marginBottom: 6,
-                }}
-                contentContainerStyle={{
-                  height: 40,
-                  borderBottomWidth: 0.5,
-                  borderBottomColor: colors.line,
-                }}
-              >
-                {codeFiles.map((file) =>
-                  file.id === activeCodeFileId ? (
-                    <Field
-                      key={file.id}
-                      accessibilityLabel={`Filename, ${file.path}`}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: true }}
-                      value={file.path}
-                      onChangeText={renameCodeFile}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      editable={!busy}
-                      selectTextOnFocus
-                      style={{
-                        width: Math.min(
-                          220,
-                          Math.max(96, file.path.split(/[\\/]/).pop()!.length * 7 + 20),
-                        ),
-                        minHeight: 40,
-                        height: 40,
-                        padding: 0,
-                        paddingVertical: 0,
-                        borderRadius: 0,
-                        backgroundColor: 'transparent',
-                        borderBottomWidth: 2,
-                        borderBottomColor: hasSupportedCodeExtension(file.path)
-                          ? colors.accent
-                          : colors.danger,
-                        color: hasSupportedCodeExtension(file.path) ? colors.ink : colors.danger,
-                        fontFamily: fonts.mono,
-                        fontSize: 12,
-                        textAlign: 'center',
-                        includeFontPadding: false,
-                      }}
-                    />
-                  ) : (
-                    <Pressable
-                      key={file.id}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: false }}
-                      onPress={() => selectCodeFile(file)}
-                      style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}
-                    >
                       <Text
                         allowFontScaling={false}
-                        numberOfLines={1}
+                        style={{ ...type.caption, color: colors.muted }}
+                      >
+                        {index + 1}
+                      </Text>
+                    </View>
+                    <Field
+                      accessibilityLabel={`Checklist task ${index + 1}`}
+                      placeholder={index === 0 ? 'First thing to do' : 'Add another task'}
+                      value={line}
+                      onChangeText={(value) =>
+                        setText(
+                          lines.map((entry, row) => (row === index ? value : entry)).join('\n'),
+                        )
+                      }
+                      editable={!busy}
+                      onSubmitEditing={() => setText((value) => `${value}\n`)}
+                      returnKeyType="next"
+                      style={{
+                        flex: 1,
+                        minHeight: 46,
+                        backgroundColor: 'transparent',
+                        paddingHorizontal: 0,
+                      }}
+                    />
+                    {lines.length > 1 && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove task ${index + 1}`}
+                        onPress={() => setText(lines.filter((_, row) => row !== index).join('\n'))}
+                        hitSlop={8}
+                      >
+                        <X size={16} color={colors.muted} />
+                      </Pressable>
+                    )}
+                  </View>
+                ))}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add checklist task"
+                  onPress={() => setText((value) => `${value}${value.endsWith('\n') ? '' : '\n'}`)}
+                  style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 9 }}
+                >
+                  <Plus size={17} color={colors.accent} />
+                  <Text allowFontScaling={false} style={{ ...type.small, color: colors.accent }}>
+                    Add task
+                  </Text>
+                </Pressable>
+              </View>
+            ) : kind === 'code' ? (
+              <View style={{ paddingVertical: 8, gap: 4 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    height: 34,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                    <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                      FILES
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={{ ...type.caption, color: colors.accent, fontFamily: fonts.mono }}
+                    >
+                      {String(codeFiles.length).padStart(2, '0')}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {codeFiles.length > 1 && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${activeCodeFile.path}`}
+                        onPress={removeCodeFile}
                         style={{
-                          color: hasSupportedCodeExtension(file.path)
-                            ? colors.muted
-                            : colors.danger,
-                          fontFamily: fonts.mono,
-                          fontSize: 12,
+                          width: 36,
+                          height: 36,
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
-                        {file.path.split(/[\\/]/).pop()}
+                        <X size={16} color={colors.muted} />
+                      </Pressable>
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Add code file"
+                      onPress={addCodeFile}
+                      style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                    >
+                      <Plus size={16} color={colors.accent} />
+                      <Text
+                        allowFontScaling={false}
+                        style={{ ...type.small, color: colors.accent }}
+                      >
+                        New file
                       </Text>
                     </Pressable>
-                  ),
-                )}
-              </ScrollView>
-              <Field
-                accessibilityLabel="Code file contents"
-                placeholder="Write or paste code…"
-                value={text}
-                onChangeText={changeCode}
-                editable={!busy}
-                multiline
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={{
-                  minHeight: 260,
-                  textAlignVertical: 'top',
-                  fontFamily: fonts.mono,
-                  fontSize: 14,
-                  lineHeight: 23,
-                  color: colors.ink,
-                  backgroundColor: colors.canvas,
-                  paddingHorizontal: 0,
-                  paddingVertical: 10,
-                }}
-              />
-              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                {text ? `${text.split('\n').length} lines` : 'Empty file'} · {language} from the
-                file extension
-              </Text>
-            </View>
-          ) : kind === 'credential' ? (
-            <View style={{ gap: 8, paddingVertical: 14 }}>
-              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                LOCAL ONLY · NEVER SYNCED OR SENT TO AI
-              </Text>
-              <Field
-                accessibilityLabel="Website"
-                placeholder="Website (example.com)"
-                value={credentialWebsite}
-                onChangeText={setCredentialWebsite}
-                editable={!busy && credentialReady}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                style={{
-                  minHeight: 44,
-                  paddingHorizontal: 4,
-                  paddingVertical: 4,
-                  borderRadius: 0,
-                  backgroundColor: 'transparent',
-                  borderBottomWidth: 0.5,
-                  borderBottomColor: colors.line,
-                }}
-              />
-              <Field
-                accessibilityLabel="Username or email"
-                placeholder="Username or email (optional)"
-                value={credentialUsername}
-                onChangeText={setCredentialUsername}
-                editable={!busy && credentialReady}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                style={{
-                  minHeight: 44,
-                  paddingHorizontal: 4,
-                  paddingVertical: 4,
-                  borderRadius: 0,
-                  backgroundColor: 'transparent',
-                  borderBottomWidth: 0.5,
-                  borderBottomColor: colors.line,
-                }}
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  borderBottomWidth: 0.5,
-                  borderBottomColor: colors.line,
-                }}
-              >
+                  </View>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{
+                    height: 40,
+                    maxHeight: 40,
+                    flexGrow: 0,
+                    flexShrink: 0,
+                    marginBottom: 6,
+                  }}
+                  contentContainerStyle={{
+                    height: 40,
+                    borderBottomWidth: 0.5,
+                    borderBottomColor: colors.line,
+                  }}
+                >
+                  {codeFiles.map((file) =>
+                    file.id === activeCodeFileId ? (
+                      <Field
+                        key={file.id}
+                        accessibilityLabel={`Filename, ${file.path}`}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: true }}
+                        value={file.path}
+                        onChangeText={renameCodeFile}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        editable={!busy}
+                        selectTextOnFocus
+                        style={{
+                          width: Math.min(
+                            220,
+                            Math.max(96, file.path.split(/[\\/]/).pop()!.length * 7 + 20),
+                          ),
+                          minHeight: 40,
+                          height: 40,
+                          padding: 0,
+                          paddingVertical: 0,
+                          borderRadius: 0,
+                          backgroundColor: 'transparent',
+                          borderBottomWidth: 2,
+                          borderBottomColor: hasSupportedCodeExtension(file.path)
+                            ? colors.accent
+                            : colors.danger,
+                          color: hasSupportedCodeExtension(file.path) ? colors.ink : colors.danger,
+                          fontFamily: fonts.mono,
+                          fontSize: 12,
+                          textAlign: 'center',
+                          includeFontPadding: false,
+                        }}
+                      />
+                    ) : (
+                      <Pressable
+                        key={file.id}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: false }}
+                        onPress={() => selectCodeFile(file)}
+                        style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}
+                      >
+                        <Text
+                          allowFontScaling={false}
+                          numberOfLines={1}
+                          style={{
+                            color: hasSupportedCodeExtension(file.path)
+                              ? colors.muted
+                              : colors.danger,
+                            fontFamily: fonts.mono,
+                            fontSize: 12,
+                          }}
+                        >
+                          {file.path.split(/[\\/]/).pop()}
+                        </Text>
+                      </Pressable>
+                    ),
+                  )}
+                </ScrollView>
                 <Field
-                  accessibilityLabel="Password"
-                  placeholder="Password"
-                  value={credentialPassword}
-                  onChangeText={setCredentialPassword}
+                  accessibilityLabel="Code file contents"
+                  placeholder="Write or paste code…"
+                  value={text}
+                  onChangeText={changeCode}
+                  editable={!busy}
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={{
+                    minHeight: 260,
+                    textAlignVertical: 'top',
+                    fontFamily: fonts.mono,
+                    fontSize: 14,
+                    lineHeight: 23,
+                    color: colors.ink,
+                    backgroundColor: colors.canvas,
+                    paddingHorizontal: 0,
+                    paddingVertical: 10,
+                  }}
+                />
+                <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                  {text ? `${text.split('\n').length} lines` : 'Empty file'} · {language} from the
+                  file extension
+                </Text>
+              </View>
+            ) : kind === 'credential' ? (
+              <View style={{ gap: 8, paddingVertical: 14 }}>
+                <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                  LOCAL ONLY · NEVER SYNCED OR SENT TO AI
+                </Text>
+                <Field
+                  accessibilityLabel="Website"
+                  placeholder="Website (example.com)"
+                  value={credentialWebsite}
+                  onChangeText={setCredentialWebsite}
                   editable={!busy && credentialReady}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  secureTextEntry={!showCredentialPassword}
+                  keyboardType="url"
                   style={{
-                    flex: 1,
                     minHeight: 44,
                     paddingHorizontal: 4,
                     paddingVertical: 4,
                     borderRadius: 0,
                     backgroundColor: 'transparent',
+                    borderBottomWidth: 0.5,
+                    borderBottomColor: colors.line,
                   }}
                 />
-                <IconButton
-                  label={showCredentialPassword ? 'Hide password' : 'Show password'}
-                  icon={showCredentialPassword ? EyeOff : Eye}
-                  onPress={() => setShowCredentialPassword((value) => !value)}
-                />
-              </View>
-              <Field
-                accessibilityLabel="Private credential note"
-                placeholder="Note (optional)"
-                value={credentialNotes}
-                onChangeText={setCredentialNotes}
-                editable={!busy && credentialReady}
-                multiline
-                style={{
-                  minHeight: 52,
-                  paddingHorizontal: 4,
-                  paddingVertical: 8,
-                  borderRadius: 0,
-                  backgroundColor: 'transparent',
-                  textAlignVertical: 'center',
-                }}
-              />
-            </View>
-          ) : (
-            <Field
-              accessibilityLabel="Content"
-              placeholder={
-                renderKind === 'secret'
-                  ? 'Enter your secret'
-                  : renderKind === 'link'
-                    ? 'Paste a link here...'
-                    : renderKind === 'note'
-                      ? 'Write a thought worth keeping...'
-                      : renderKind === 'markdown'
-                        ? 'Paste or write Markdown...'
-                        : 'Paste a link, note, or idea...'
-              }
-              value={text}
-              onChangeText={setText}
-              editable={!busy}
-              multiline={renderKind !== 'secret'}
-              secureTextEntry={renderKind === 'secret'}
-              autoCapitalize={
-                ['link', 'image', 'code', 'secret'].includes(renderKind) ? 'none' : 'sentences'
-              }
-              autoCorrect={!['link', 'image', 'code', 'secret'].includes(renderKind)}
-              style={{
-                minHeight: renderKind === 'secret' ? 76 : 112,
-                fontFamily: renderKind === 'code' ? fonts.mono : undefined,
-                fontSize: renderKind === 'code' ? 14 : 16,
-                lineHeight: renderKind === 'code' ? 23 : 25,
-                textAlignVertical: 'top',
-                backgroundColor: renderKind === 'code' ? colors.canvas : 'transparent',
-                paddingHorizontal: 0,
-                paddingVertical: 10,
-              }}
-            />
-          )}
-          {showAi ? (
-            <CaptureAi
-              key={state.user?.uid}
-              disabled={busy || renderKind === 'secret'}
-              actions={editorActions}
-              onInsert={(draft) => {
-                if (kind === 'auto' && !text.trim() && !images.length) {
-                  setKind('markdown');
-                  setMarkdownPreview(true);
-                } else if (kind === 'markdown') setMarkdownPreview(true);
-                setText((current) => (current.trim() ? `${current}\n\n${draft}` : draft));
-              }}
-            />
-          ) : (
-            <View style={captureActionsStyle}>{editorActions}</View>
-          )}
-        </View>
-        {kind === 'image' && images.length > 0 && (
-          <View style={{ gap: 6 }}>
-            <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-              CAPTION · OPTIONAL
-            </Text>
-            <Field
-              accessibilityLabel="Photo note"
-              placeholder="Add a caption for these photos..."
-              value={imageCaption}
-              onChangeText={setImageCaption}
-              editable={!busy}
-              multiline
-              style={{ minHeight: 76, textAlignVertical: 'top' }}
-            />
-          </View>
-        )}
-        {kind === 'code' && (
-          <View style={{ gap: 6 }}>
-            <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-              WHAT IT DOES · OPTIONAL
-            </Text>
-            <Field
-              accessibilityLabel="Code description"
-              placeholder="A short note about what this code does"
-              value={codeDescription}
-              onChangeText={setCodeDescription}
-              editable={!busy}
-              multiline
-              style={{ minHeight: 66, textAlignVertical: 'top' }}
-            />
-          </View>
-        )}
-        {kind === 'secret' && (
-          <View style={{ gap: 12 }}>
-            <Field
-              accessibilityLabel="Username"
-              placeholder="Username (optional)"
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              editable={!busy}
-            />
-            <Field
-              accessibilityLabel="Secret notes"
-              placeholder="A note (optional)"
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              editable={!busy}
-            />
-          </View>
-        )}
-        <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <FolderDestination
-              folders={data.folders}
-              items={data.items}
-              selectedId={folderId}
-              onSelect={setFolderId}
-              onCreate={state.addFolder}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tagActionLabel}
-              accessibilityHint="Review suggested tags or add your own"
-              accessibilityState={{ expanded: details }}
-              onPress={() => setDetails((value) => !value)}
-              style={({ pressed }) => ({
-                minHeight: 50,
-                width: 108,
-                justifyContent: 'center',
-                gap: 3,
-                opacity: pressed ? 0.64 : 1,
-              })}
-            >
-              <Text
-                allowFontScaling={false}
-                style={{ ...type.caption, color: colors.accent, fontSize: 10, letterSpacing: 1.1 }}
-              >
-                TAGS
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text
-                  allowFontScaling={false}
-                  numberOfLines={1}
+                <Field
+                  accessibilityLabel="Username or email"
+                  placeholder="Username or email (optional)"
+                  value={credentialUsername}
+                  onChangeText={setCredentialUsername}
+                  editable={!busy && credentialReady}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
                   style={{
-                    flexShrink: 1,
-                    ...type.small,
-                    color: tagCount || details ? colors.ink : colors.muted,
-                    fontWeight: tagCount ? '600' : '400',
+                    minHeight: 44,
+                    paddingHorizontal: 4,
+                    paddingVertical: 4,
+                    borderRadius: 0,
+                    backgroundColor: 'transparent',
+                    borderBottomWidth: 0.5,
+                    borderBottomColor: colors.line,
                   }}
-                >
-                  {tagActionText}
-                </Text>
-                {details ? (
-                  <ChevronUp size={14} color={colors.accent} />
-                ) : (
-                  <ChevronDown size={14} color={colors.muted} />
-                )}
-              </View>
-            </Pressable>
-          </View>
-          {details && (
-            <View
-              style={{
-                minHeight: 58,
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              {tags.map((tag, index) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove tag ${tag}`}
-                  disabled={busy}
-                  onPress={() => setTags((current) => current.filter((_, i) => i !== index))}
-                  key={`${tag}-${index}`}
+                />
+                <View
                   style={{
-                    minHeight: 40,
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 7,
-                    paddingLeft: 11,
-                    paddingRight: 10,
-                    borderRadius: radius.pill,
-                    backgroundColor: colors.soft,
+                    gap: 8,
+                    borderBottomWidth: 0.5,
+                    borderBottomColor: colors.line,
                   }}
                 >
+                  <Field
+                    accessibilityLabel="Password"
+                    placeholder="Password"
+                    value={credentialPassword}
+                    onChangeText={setCredentialPassword}
+                    editable={!busy && credentialReady}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={!showCredentialPassword}
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      paddingHorizontal: 4,
+                      paddingVertical: 4,
+                      borderRadius: 0,
+                      backgroundColor: 'transparent',
+                    }}
+                  />
+                  <IconButton
+                    label={showCredentialPassword ? 'Hide password' : 'Show password'}
+                    icon={showCredentialPassword ? EyeOff : Eye}
+                    onPress={() => setShowCredentialPassword((value) => !value)}
+                  />
+                </View>
+                <Field
+                  accessibilityLabel="Private credential note"
+                  placeholder="Note (optional)"
+                  value={credentialNotes}
+                  onChangeText={setCredentialNotes}
+                  editable={!busy && credentialReady}
+                  multiline
+                  style={{
+                    minHeight: 52,
+                    paddingHorizontal: 4,
+                    paddingVertical: 8,
+                    borderRadius: 0,
+                    backgroundColor: 'transparent',
+                    textAlignVertical: 'center',
+                  }}
+                />
+              </View>
+            ) : (
+              <Field
+                accessibilityLabel="Content"
+                placeholder={
+                  renderKind === 'secret'
+                    ? 'Enter your secret'
+                    : renderKind === 'link'
+                      ? 'Paste a link here...'
+                      : renderKind === 'note'
+                        ? 'Write a thought worth keeping...'
+                        : renderKind === 'markdown'
+                          ? 'Paste or write Markdown...'
+                          : 'Paste a link, note, or idea...'
+                }
+                value={text}
+                onChangeText={setText}
+                editable={!busy}
+                multiline={renderKind !== 'secret'}
+                secureTextEntry={renderKind === 'secret'}
+                autoCapitalize={
+                  ['link', 'image', 'code', 'secret'].includes(renderKind) ? 'none' : 'sentences'
+                }
+                autoCorrect={!['link', 'image', 'code', 'secret'].includes(renderKind)}
+                style={{
+                  minHeight: renderKind === 'secret' ? 76 : 112,
+                  fontFamily: renderKind === 'code' ? fonts.mono : undefined,
+                  fontSize: renderKind === 'code' ? 14 : 16,
+                  lineHeight: renderKind === 'code' ? 23 : 25,
+                  textAlignVertical: 'top',
+                  backgroundColor: renderKind === 'code' ? colors.canvas : 'transparent',
+                  paddingHorizontal: 0,
+                  paddingVertical: 10,
+                }}
+              />
+            )}
+            {showAi ? (
+              <CaptureAi
+                key={state.user?.uid}
+                disabled={busy || renderKind === 'secret'}
+                actions={editorActions}
+                onInsert={(draft) => {
+                  if (kind === 'auto' && !text.trim() && !images.length) {
+                    setKind('markdown');
+                    setMarkdownPreview(true);
+                  } else if (kind === 'markdown') setMarkdownPreview(true);
+                  setText((current) => (current.trim() ? `${current}\n\n${draft}` : draft));
+                }}
+              />
+            ) : (
+              <View style={captureActionsStyle}>{editorActions}</View>
+            )}
+          </View>
+          {kind === 'image' && images.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                CAPTION · OPTIONAL
+              </Text>
+              <Field
+                accessibilityLabel="Photo note"
+                placeholder="Add a caption for these photos..."
+                value={imageCaption}
+                onChangeText={setImageCaption}
+                editable={!busy}
+                multiline
+                style={{ minHeight: 76, textAlignVertical: 'top' }}
+              />
+            </View>
+          )}
+          {kind === 'code' && (
+            <View style={{ gap: 6 }}>
+              <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
+                WHAT IT DOES · OPTIONAL
+              </Text>
+              <Field
+                accessibilityLabel="Code description"
+                placeholder="A short note about what this code does"
+                value={codeDescription}
+                onChangeText={setCodeDescription}
+                editable={!busy}
+                multiline
+                style={{ minHeight: 66, textAlignVertical: 'top' }}
+              />
+            </View>
+          )}
+          {kind === 'secret' && (
+            <View style={{ gap: 12 }}>
+              <Field
+                accessibilityLabel="Username"
+                placeholder="Username (optional)"
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+                editable={!busy}
+              />
+              <Field
+                accessibilityLabel="Secret notes"
+                placeholder="A note (optional)"
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                editable={!busy}
+              />
+            </View>
+          )}
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <FolderDestination
+                folders={data.folders}
+                items={data.items}
+                selectedId={folderId}
+                onSelect={setFolderId}
+                onCreate={state.addFolder}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tagActionLabel}
+                accessibilityHint="Review suggested tags or add your own"
+                accessibilityState={{ expanded: details }}
+                onPress={() => setDetails((value) => !value)}
+                style={({ pressed }) => ({
+                  minHeight: 50,
+                  width: 108,
+                  justifyContent: 'center',
+                  gap: 3,
+                  opacity: pressed ? 0.64 : 1,
+                })}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={{
+                    ...type.caption,
+                    color: colors.accent,
+                    fontSize: 10,
+                    letterSpacing: 1.1,
+                  }}
+                >
+                  TAGS
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text
                     allowFontScaling={false}
                     numberOfLines={1}
-                    style={{ ...type.small, color: colors.ink, maxWidth: 190 }}
+                    style={{
+                      flexShrink: 1,
+                      ...type.small,
+                      color: tagCount || details ? colors.ink : colors.muted,
+                      fontWeight: tagCount ? '600' : '400',
+                    }}
                   >
-                    {tag}
+                    {tagActionText}
                   </Text>
-                  <X size={14} color={colors.muted} strokeWidth={1.8} />
-                </Pressable>
-              ))}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexGrow: 1 }}>
-                <Hash size={16} color={colors.accent} strokeWidth={1.7} />
-                <Field
-                  accessibilityLabel="Add a tag"
-                  placeholder={tags.length ? 'Add another' : 'Add a tag'}
-                  value={tagDraft}
-                  onChangeText={updateTagDraft}
-                  onSubmitEditing={commitTagDraft}
-                  returnKeyType="done"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!busy}
-                  style={{
-                    flex: 1,
-                    minWidth: 120,
-                    minHeight: 38,
-                    padding: 0,
-                    fontSize: 15,
-                    backgroundColor: 'transparent',
-                  }}
-                />
-              </View>
-              {kind === 'auto' && suggestedTags.length > 0 && (
-                <View style={{ width: '100%', gap: 7, paddingTop: 2 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Sparkles size={13} color={colors.accent} strokeWidth={1.7} />
+                  {details ? (
+                    <ChevronUp size={14} color={colors.accent} />
+                  ) : (
+                    <ChevronDown size={14} color={colors.muted} />
+                  )}
+                </View>
+              </Pressable>
+            </View>
+            {details && (
+              <View
+                style={{
+                  minHeight: 58,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                {tags.map((tag, index) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove tag ${tag}`}
+                    disabled={busy}
+                    onPress={() => setTags((current) => current.filter((_, i) => i !== index))}
+                    key={`${tag}-${index}`}
+                    style={{
+                      minHeight: 40,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 7,
+                      paddingLeft: 11,
+                      paddingRight: 10,
+                      borderRadius: radius.pill,
+                      backgroundColor: colors.soft,
+                    }}
+                  >
                     <Text
                       allowFontScaling={false}
-                      style={{ ...type.caption, color: colors.muted, letterSpacing: 0.8 }}
+                      numberOfLines={1}
+                      style={{ ...type.small, color: colors.ink, maxWidth: 190 }}
                     >
-                      SUGGESTED TAGS
+                      {tag}
                     </Text>
-                    <Text allowFontScaling={false} style={{ ...type.caption, color: colors.muted }}>
-                      · tap to add
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {suggestedTags.map((tag) => (
-                      <Pressable
-                        key={tag}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add suggested tag ${tag}`}
-                        disabled={busy || tags.length >= 30}
-                        onPress={() =>
-                          setTags((current) => [...new Set([...current, tag])].slice(0, 30))
-                        }
-                        style={{
-                          minHeight: 36,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          paddingHorizontal: 11,
-                          borderRadius: radius.pill,
-                          borderWidth: 0.5,
-                          borderColor: colors.line,
-                          opacity: busy || tags.length >= 30 ? 0.5 : 1,
-                        }}
-                      >
-                        <Plus size={13} color={colors.accent} strokeWidth={1.8} />
-                        <Text allowFontScaling={false} style={{ ...type.small, color: colors.ink }}>
-                          {tag}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
+                    <X size={14} color={colors.muted} strokeWidth={1.8} />
+                  </Pressable>
+                ))}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexGrow: 1 }}>
+                  <Hash size={16} color={colors.accent} strokeWidth={1.7} />
+                  <Field
+                    accessibilityLabel="Add a tag"
+                    placeholder={tags.length ? 'Add another' : 'Add a tag'}
+                    value={tagDraft}
+                    onChangeText={updateTagDraft}
+                    onSubmitEditing={commitTagDraft}
+                    returnKeyType="done"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!busy}
+                    style={{
+                      flex: 1,
+                      minWidth: 120,
+                      minHeight: 38,
+                      padding: 0,
+                      fontSize: 15,
+                      backgroundColor: 'transparent',
+                    }}
+                  />
                 </View>
-              )}
-            </View>
-          )}
-        </View>
-      </KeyboardAwareScrollView>
-      <KeyboardStickyView
-        offset={{ opened: insets.bottom }}
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: colors.paper,
-          borderTopWidth: 0.5,
-          borderTopColor: colors.line,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={existing ? 'Save changes' : 'Save to Anything'}
-          accessibilityState={{
-            disabled: !hasInput || busy,
-            busy,
-          }}
-          disabled={!hasInput || busy}
-          onPress={() => void submit()}
+                {kind === 'auto' && suggestedTags.length > 0 && (
+                  <View style={{ width: '100%', gap: 7, paddingTop: 2 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Sparkles size={13} color={colors.accent} strokeWidth={1.7} />
+                      <Text
+                        allowFontScaling={false}
+                        style={{ ...type.caption, color: colors.muted, letterSpacing: 0.8 }}
+                      >
+                        SUGGESTED TAGS
+                      </Text>
+                      <Text
+                        allowFontScaling={false}
+                        style={{ ...type.caption, color: colors.muted }}
+                      >
+                        · tap to add
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {suggestedTags.map((tag) => (
+                        <Pressable
+                          key={tag}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Add suggested tag ${tag}`}
+                          disabled={busy || tags.length >= 30}
+                          onPress={() =>
+                            setTags((current) => [...new Set([...current, tag])].slice(0, 30))
+                          }
+                          style={{
+                            minHeight: 36,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 11,
+                            borderRadius: radius.pill,
+                            borderWidth: 0.5,
+                            borderColor: colors.line,
+                            opacity: busy || tags.length >= 30 ? 0.5 : 1,
+                          }}
+                        >
+                          <Plus size={13} color={colors.accent} strokeWidth={1.8} />
+                          <Text
+                            allowFontScaling={false}
+                            style={{ ...type.small, color: colors.ink }}
+                          >
+                            {tag}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        </KeyboardAwareScrollView>
+        <KeyboardStickyView
+          offset={{ opened: insets.bottom }}
           style={{
-            minHeight: saveBarHeight,
-            padding: 16,
-            paddingBottom: 16 + insets.bottom,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 9,
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
             backgroundColor: colors.paper,
-            opacity: busy ? 0.65 : 1,
+            borderTopWidth: 0.5,
+            borderTopColor: colors.line,
           }}
         >
-          {busy && <SaveProgress color={colors.accent} />}
-          <Text
-            allowFontScaling={false}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={existing ? 'Save changes' : 'Save to Anything'}
+            accessibilityState={{
+              disabled: !hasInput || busy,
+              busy,
+            }}
+            disabled={!hasInput || busy}
+            onPress={() => void submit()}
             style={{
-              color: colors.accent,
-              fontFamily: fonts.editorial,
-              fontSize: 21,
-              lineHeight: 26,
-              fontWeight: '700',
-              letterSpacing: -0.3,
+              minHeight: saveBarHeight,
+              padding: 16,
+              paddingBottom: 16 + insets.bottom,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 9,
+              backgroundColor: colors.paper,
+              opacity: busy ? 0.65 : 1,
             }}
           >
-            {busy ? 'Saving...' : existing ? 'Save changes' : 'Save to Anything'}
-          </Text>
-        </Pressable>
-      </KeyboardStickyView>
+            {busy && <SaveProgress color={colors.accent} />}
+            <Text
+              allowFontScaling={false}
+              style={{
+                color: colors.accent,
+                fontFamily: fonts.editorial,
+                fontSize: 21,
+                lineHeight: 26,
+                fontWeight: '700',
+                letterSpacing: -0.3,
+              }}
+            >
+              {busy ? 'Saving...' : existing ? 'Save changes' : 'Save to Anything'}
+            </Text>
+          </Pressable>
+        </KeyboardStickyView>
+      </BlurTargetView>
       {androidSlide && (
         // The Android header moves with the scene so it cannot outlive the editor during dismissal.
         <View
@@ -1437,7 +1501,7 @@ export function CaptureEditor() {
         </View>
       )}
       <FeedbackHost placement="bottom" />
-    </BlurTargetView>
+    </View>
   );
 
   return androidSlide ? (

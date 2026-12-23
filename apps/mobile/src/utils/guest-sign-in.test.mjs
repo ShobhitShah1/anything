@@ -43,6 +43,8 @@ test('home shows the upgrade chip only when free, and a gold portrait ring and c
       View: 'View',
       Pressable: 'Pressable',
       Image: 'Image',
+      AnimatedFastImage: 'AnimatedFastImage',
+      photoTransition: {},
       Crown: 'Crown',
       UserRound: 'UserRound',
       PlusCard: 'PlusCard',
