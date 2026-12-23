@@ -1,4 +1,5 @@
 import type { Folder } from '../types';
+import { instagramMediaTitle, instagramMediaUrl, isInstagramUrl } from './instagram.ts';
 
 export const DEFAULT_FOLDERS: Folder[] = [
   {
@@ -182,14 +183,14 @@ export function parseSocialUrl(url: string): {
     };
   }
 
-  // Instagram
-  if (host === 'instagram.com') {
-    const instaMatch = clean.match(/instagram\.com\/(?:p|reel|([a-zA-Z0-9_.]+))/);
-    const handle = instaMatch && instaMatch[1] ? instaMatch[1] : 'instagram';
+  // Only media permalinks are Instagram posts; profiles and share redirects remain links.
+  if (isInstagramUrl(clean)) {
+    if (!instagramMediaUrl(clean))
+      return { detectedType: 'link', extractedInfo: { title: 'Link' } };
 
     return {
       detectedType: 'instagram_post',
-      extractedInfo: { handle, title: `@${handle}` },
+      extractedInfo: { title: instagramMediaTitle(clean) },
     };
   }
 

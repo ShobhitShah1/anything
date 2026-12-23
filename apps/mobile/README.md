@@ -198,3 +198,9 @@ Quick Add streams responses into the editor, preserves partial drafts on interru
 ## Source layout
 
 `src/theme.ts` owns the palette, typography, and spacing. `src/app/` contains native routes; `src/components/` contains native UI; `src/state/` owns serialized local writes and sync; `src/services/` connects Firebase and platform-specific Google login; `src/shared/` holds the existing web app’s data types, detection, preview, and sync logic. Tests cover malformed data, safe URLs, chunked storage failures, draft creation, cloud merging, retries, and deletion behavior.
+
+### Instagram link previews
+
+Instagram post, reel and legacy IGTV permalinks are saved immediately without tracking parameters. Profile, story and shortened share links remain ordinary links.
+
+Anything reads the title, description, and thumbnail that Instagram publishes for public link previews and displays them in the native collection and detail views. This uses the original public permalink and requires no Instagram credentials. The saved link remains available if metadata is missing. Reels show a thumbnail, and **Open in Instagram** opens the original for playback.

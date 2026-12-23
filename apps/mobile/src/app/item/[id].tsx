@@ -107,7 +107,7 @@ export default function ItemDetail() {
   const matchAnchors = useRef<Record<string, number>>({});
   const autoScrolledKeyRef = useRef('');
   const scrollState = useRef({ offset: 0, travel: 0, hidden: false });
-  const requestedRedditPreview = useRef<string | null>(null);
+  const requestedSocialPreview = useRef<string | null>(null);
   const deletedRef = useRef(false);
   const reducedMotion = useReducedMotion();
 
@@ -210,14 +210,14 @@ export default function ItemDetail() {
   }, [item?.id, item?.type, setError]);
   useEffect(() => {
     if (
-      item?.type !== 'reddit_post' ||
-      item.content.trim() ||
+      !item ||
+      !(item.type === 'instagram_post' || (item.type === 'reddit_post' && !item.content.trim())) ||
       item.imageUrl ||
-      requestedRedditPreview.current === item.id
+      requestedSocialPreview.current === item.id
     )
       return;
 
-    requestedRedditPreview.current = item.id;
+    requestedSocialPreview.current = item.id;
     void enrich([item]);
   }, [item, enrich]);
   const handleScroll = useCallback(
@@ -291,7 +291,7 @@ export default function ItemDetail() {
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
   const showTitle =
-    (item.type === 'reddit_post' || !social) &&
+    (item.type === 'reddit_post' || item.type === 'instagram_post' || !social) &&
     (item.type !== 'image' ||
       (!!item.title.trim() &&
         item.title.trim().toLowerCase() !== 'image' &&

@@ -102,9 +102,9 @@ export function createQuickCaptures(
         items.push({
           ...base,
           type: 'instagram_post',
-          title: 'Instagram post',
+          title: social.extractedInfo?.title || 'Instagram post',
           postUrl: content,
-          handle: social.extractedInfo?.handle || 'instagram',
+          handle: '',
           caption: '',
           imageUrl: '',
         });

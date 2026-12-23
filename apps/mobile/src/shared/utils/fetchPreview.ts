@@ -1,4 +1,6 @@
 import type { SavedItem } from '../types';
+import { instagramMediaTitle, instagramMediaUrl, isInstagramUrl } from './instagram.ts';
+import { fetchInstagramPreview } from './instagramPreview.ts';
 
 export interface LinkPreviewData {
   title: string;
@@ -56,7 +58,7 @@ export function normalizeUrl(rawUrl: string): string {
   if (parsed.username || parsed.password)
     throw new Error('Use a URL without embedded credentials.');
 
-  return parsed.href;
+  return instagramMediaUrl(parsed.href) || parsed.href;
 }
 
 export function isDirectImageUrl(urlStr: string): boolean {
@@ -87,6 +89,14 @@ export function getImmediateLinkPreview(rawUrl: string): LinkPreviewData {
   const parsed = new URL(url);
   const domain = parsed.hostname.replace(/^www\./, '');
   const fallbackFavicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
+
+  if (isInstagramUrl(url))
+    return {
+      title: instagramMediaTitle(url),
+      publisher: 'Instagram',
+      domain: 'instagram.com',
+      url,
+    };
 
   if (
     (domain === 'reddit.com' || domain.endsWith('.reddit.com') || domain === 'redd.it') &&
@@ -407,7 +417,10 @@ export function fetchLinkPreview(rawUrl: string, forceFresh = false): Promise<Li
 
   const fallback = getImmediateLinkPreview(url);
 
-  if (isDirectImageUrl(url)) return Promise.resolve(cachePreview(fallback));
+  const instagramUrl = instagramMediaUrl(url);
+  if ((isInstagramUrl(url) && !instagramUrl) || isDirectImageUrl(url)) {
+    return Promise.resolve(cachePreview(fallback));
+  }
 
   const request = (async () => {
     const controller = new AbortController();
@@ -416,7 +429,10 @@ export function fetchLinkPreview(rawUrl: string, forceFresh = false): Promise<Li
     try {
       let data: LinkPreviewData;
 
-      if (['x.com', 'twitter.com', 'mobile.twitter.com'].includes(fallback.domain)) {
+      if (instagramUrl) {
+        const preview = await fetchInstagramPreview(instagramUrl, controller.signal);
+        data = { ...fallback, ...preview, title: preview.title || fallback.title };
+      } else if (['x.com', 'twitter.com', 'mobile.twitter.com'].includes(fallback.domain)) {
         data = await fetchXPreview(url, fallback, controller.signal);
       } else if (
         fallback.domain === 'reddit.com' ||
@@ -502,6 +518,8 @@ export function applyLinkPreview(item: SavedItem, preview: LinkPreviewData): Sav
   if (item.type === 'instagram_post')
     return {
       ...item,
+      title:
+        !item.title || /^instagram(?: post| reel)?$/i.test(item.title) ? preview.title : item.title,
       handle: preview.authorHandle || item.handle,
       caption: item.caption || preview.description || '',
       imageUrl: preview.imageUrl || item.imageUrl,
