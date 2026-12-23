@@ -208,3 +208,23 @@ In a saved post's detail view, tap **Load public post**. Anything requests the o
 Meta's [oEmbed changes](https://developers.facebook.com/docs/graph-api/changelog/non-versioned-changes/nvc-2025/) removed separate author and thumbnail fields in 2025. Official embeds are for display, not downloading or extracting raw media, captions, likes or comments. Meta documents tokenless access at 1,000 requests per endpoint per hour (approved Meta oEmbed Read apps can use an access token for a higher quota); the app deduplicates concurrent requests, does not automatically retry and respects throttling. No provider offers an authorized unlimited API for arbitrary Instagram post data.
 
 This change adds Expo SDK 58's compatible `react-native-webview` native dependency. Build a new Android/iOS binary before using it; do not ship as an OTA-only update to a binary without the module. Test the public post and a reel on a real device, along with offline, private and disabled-embed fallbacks, before release.
+
+
+### Standalone Android test APK (ARM64)
+
+The `Anything Android test APK` GitHub Actions workflow builds the Instagram feature branch
+on a standard Ubuntu runner without EAS, production signing credentials, or publishing.
+Download the `anything-instagram-test-arm64` artifact from the successful workflow run.
+It expires after one day to reduce Actions storage usage. Unzip once and install the APK.
+
+For a local build, use a fresh checkout with Node 24/Corepack, Java 17 and the Android SDK:
+
+```bash
+bash apps/mobile/scripts/build-test-apk.sh
+```
+
+The output is `apps/mobile/artifacts/anything-test-arm64.apk`. It has an isolated Android package
+(`app.anything.mobile.test`), an embedded JS bundle, and no OTA updates, production ads,
+or configured cloud account/billing services. It can be installed alongside Anything from Play,
+without removing its saved data. Test the Instagram preview using local mode; this is not a
+Play Store release or a production-signature update.

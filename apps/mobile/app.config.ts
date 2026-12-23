@@ -2,27 +2,31 @@ import type { ExpoConfig } from 'expo/config';
 
 const DEFAULT_ANDROID_ADMOB_APP_ID = 'ca-app-pub-1572023976353510~6182376253';
 const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
-const compactApk = process.env.EAS_BUILD_PROFILE === 'preview-arm64';
-const admobAndroidAppId = process.env.ADMOB_ANDROID_APP_ID || DEFAULT_ANDROID_ADMOB_APP_ID;
+const testApk = process.env.ANYTHING_TEST_APK === '1';
+const compactApk = testApk || process.env.EAS_BUILD_PROFILE === 'preview-arm64';
+const admobAndroidAppId = testApk
+  ? 'ca-app-pub-3940256099942544~3347511713'
+  : process.env.ADMOB_ANDROID_APP_ID || DEFAULT_ANDROID_ADMOB_APP_ID;
 const admobIosAppId = process.env.ADMOB_IOS_APP_ID;
 
-const androidProductionAdsReady = !!admobAndroidAppId;
+const androidProductionAdsReady = !testApk && !!admobAndroidAppId;
 const iosProductionAdsReady =
   !!admobIosAppId &&
   !!process.env.EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID &&
   !!process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID;
 
 const config: ExpoConfig = {
-  name: 'Anything',
+  name: testApk ? 'Anything Test' : 'Anything',
   icon: './assets/icon.png',
   slug: 'anything',
-  scheme: 'anything',
+  scheme: testApk ? 'anything-test' : 'anything',
   version: '0.0.38',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
   runtimeVersion: { policy: 'appVersion' },
   updates: {
+    enabled: !testApk,
     url: 'https://u.expo.dev/46845190-3f80-495e-ba63-a888e2fdb9c7',
   },
   ios: {
@@ -31,7 +35,7 @@ const config: ExpoConfig = {
     icon: { light: './assets/icon-ios-light.png', dark: './assets/icon-ios-dark.png' },
   },
   android: {
-    package: 'app.anything.mobile',
+    package: testApk ? 'app.anything.mobile.test' : 'app.anything.mobile',
     versionCode: 38,
     softwareKeyboardLayoutMode: 'resize',
     adaptiveIcon: {
@@ -48,8 +52,8 @@ const config: ExpoConfig = {
       {
         android: {
           cmakeVersion: process.platform === 'win32' ? '3.31.6' : undefined,
-          enableMinifyInReleaseBuilds: true,
-          enableShrinkResourcesInReleaseBuilds: true,
+          enableMinifyInReleaseBuilds: !testApk,
+          enableShrinkResourcesInReleaseBuilds: !testApk,
           enableBundleCompression: true,
           // Saved media uses FastImage/Glide; React Native Image only renders bundled artwork.
           gifEnabled: false,
@@ -65,7 +69,8 @@ const config: ExpoConfig = {
     './plugins/with-android-res-configs.cjs',
     './plugins/with-firebase-analytics.cjs',
     './plugins/with-fingerprint-fix.cjs',
-    './plugins/with-signing.cjs',
+    // Test-only package uses Expo's generated debug signing key, never production credentials.
+    ...(!testApk ? ['./plugins/with-signing.cjs'] : []),
     'expo-router',
     ['expo-navigation-bar', { enforceContrast: false }],
     'react-native-fast-image',
