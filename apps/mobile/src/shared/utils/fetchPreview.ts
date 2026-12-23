@@ -1,4 +1,5 @@
 import type { SavedItem } from '../types';
+import { instagramMediaTitle, instagramMediaUrl, isInstagramUrl } from './instagram.ts';
 
 export interface LinkPreviewData {
   title: string;
@@ -56,7 +57,7 @@ export function normalizeUrl(rawUrl: string): string {
   if (parsed.username || parsed.password)
     throw new Error('Use a URL without embedded credentials.');
 
-  return parsed.href;
+  return instagramMediaUrl(parsed.href) || parsed.href;
 }
 
 export function isDirectImageUrl(urlStr: string): boolean {
@@ -87,6 +88,14 @@ export function getImmediateLinkPreview(rawUrl: string): LinkPreviewData {
   const parsed = new URL(url);
   const domain = parsed.hostname.replace(/^www\./, '');
   const fallbackFavicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
+
+  if (isInstagramUrl(url))
+    return {
+      title: instagramMediaTitle(url),
+      publisher: 'Instagram',
+      domain: 'instagram.com',
+      url,
+    };
 
   if (
     (domain === 'reddit.com' || domain.endsWith('.reddit.com') || domain === 'redd.it') &&
@@ -407,7 +416,9 @@ export function fetchLinkPreview(rawUrl: string, forceFresh = false): Promise<Li
 
   const fallback = getImmediateLinkPreview(url);
 
-  if (isDirectImageUrl(url)) return Promise.resolve(cachePreview(fallback));
+  // Instagram oEmbed is rendered on explicit request in the detail view.
+  // Do not send Instagram URLs to a generic scraper or cache detached media.
+  if (isInstagramUrl(url) || isDirectImageUrl(url)) return Promise.resolve(cachePreview(fallback));
 
   const request = (async () => {
     const controller = new AbortController();

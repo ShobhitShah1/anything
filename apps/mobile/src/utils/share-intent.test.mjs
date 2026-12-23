@@ -38,9 +38,13 @@ function transpileAndRun(relativePath, mocks = {}) {
 function loadShareIntentService({ fileStorage = {}, hapticCalls = [] } = {}) {
   const codeFormat = transpileAndRun('./code-format.ts', {});
   const itemTitle = transpileAndRun('../shared/utils/itemTitle.ts', {});
-  const fetchPreview = transpileAndRun('../shared/utils/fetchPreview.ts', {});
-  const storage = transpileAndRun('../shared/utils/storage.ts', {});
+  const instagram = transpileAndRun('../shared/utils/instagram.ts', {});
+  const fetchPreview = transpileAndRun('../shared/utils/fetchPreview.ts', {
+    './instagram.ts': instagram,
+  });
+  const storage = transpileAndRun('../shared/utils/storage.ts', { './instagram.ts': instagram });
   const clipboard = transpileAndRun('../shared/utils/clipboard.ts', {
+    './instagram.ts': instagram,
     './fetchPreview.ts': fetchPreview,
     './itemTitle': itemTitle,
     './itemTitle.ts': itemTitle,
@@ -239,6 +243,39 @@ test('processes social media post URLs (X / Twitter) and returns savedId', async
   assert.equal(saved[0].type, 'x_post');
   assert.equal(saved[0].postUrl, 'https://x.com/jack/status/20');
   assert.equal(getNotice(), 'Saved to your collection');
+});
+
+test('Instagram share saves the canonical reel with the supplied title and detects tracked duplicates', async () => {
+  const { processShareIntent, quickCapture } = loadShareIntentService();
+  const { context, saved } = createMockContext([], quickCapture);
+  const result = await processShareIntent(
+    {
+      type: 'weburl',
+      webUrl: 'https://www.instagram.com/reel/AbCdEf/?igsh=tracking',
+      text: null,
+      files: null,
+      meta: { title: 'Shared reel title' },
+    },
+    context,
+  );
+  assert.equal(result.success, true);
+  assert.equal(saved[0].type, 'instagram_post');
+  assert.equal(saved[0].postUrl, 'https://www.instagram.com/reel/AbCdEf/');
+  assert.equal(saved[0].title, 'Shared reel title');
+  assert.equal(saved[0].handle, '');
+  assert.equal(saved[0].caption, '');
+  assert.equal(saved[0].imageUrl, '');
+  const duplicate = await processShareIntent(
+    {
+      type: 'weburl',
+      webUrl: 'https://instagram.com/reel/AbCdEf/?igsh=other',
+      text: null,
+      files: null,
+    },
+    context,
+  );
+  assert.equal(duplicate.savedId, saved[0].id);
+  assert.equal(saved.length, 1);
 });
 
 test('processes plain text share as note and returns savedId', async () => {

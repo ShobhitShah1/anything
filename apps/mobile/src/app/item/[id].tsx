@@ -23,6 +23,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeleteSheet } from '../../components/delete-sheet';
 import { AdaptiveImage } from '../../components/adaptive-image';
 import { ImageCarousel } from '../../components/image-carousel';
+import { InstagramEmbed } from '../../components/instagram-embed';
+import { instagramMediaUrl } from '../../shared/utils/instagram';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { MarkdownContent } from '../../components/markdown-content';
@@ -263,6 +265,7 @@ export default function ItemDetail() {
   const images = imageSet(item);
   const url = itemUrl(item);
   const platform = url ? linkPlatform(url) : undefined;
+  const instagramUrl = url ? instagramMediaUrl(url) : undefined;
   const title = getItemTitle(item);
   const text =
     item.type === 'secret'
@@ -289,7 +292,7 @@ export default function ItemDetail() {
   const social =
     item.type === 'x_post' || item.type === 'instagram_post' || item.type === 'reddit_post';
   const showTitle =
-    (item.type === 'reddit_post' || !social) &&
+    (item.type === 'reddit_post' || item.type === 'instagram_post' || !social) &&
     (item.type !== 'image' ||
       (!!item.title.trim() &&
         item.title.trim().toLowerCase() !== 'image' &&
@@ -599,6 +602,7 @@ export default function ItemDetail() {
             />
           </View>
         </View>
+        {instagramUrl && <InstagramEmbed key={instagramUrl} url={instagramUrl} />}
         {!!image && images.length > 1 ? (
           <ImageCarousel key={id} photos={images} width={galleryWidth} />
         ) : !!image ? (

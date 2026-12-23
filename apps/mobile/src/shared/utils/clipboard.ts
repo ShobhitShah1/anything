@@ -1,6 +1,7 @@
 import type { SavedItem, ItemType } from '../types';
 import { markdownTitleFromContent } from './itemTitle.ts';
 import { parseSocialUrl } from './storage.ts';
+import { instagramMediaUrl } from './instagram.ts';
 
 export interface DetectedClipboardInfo {
   type: ItemType;
@@ -42,7 +43,7 @@ export function autoDetectClipboardContent(text: string): DetectedClipboardInfo 
   if (social.detectedType === 'instagram_post') {
     return {
       type: 'instagram_post',
-      title: social.extractedInfo?.handle ? `@${social.extractedInfo.handle}` : 'Instagram Post',
+      title: social.extractedInfo?.title || 'Instagram post',
       subtitle: 'Instagram visual media',
       url: trimmed,
       content: trimmed,
@@ -179,7 +180,10 @@ export function findDuplicateItem(queryUrlOrContent: string, items: SavedItem[])
 
   const canonicalUrl = (value: string) => {
     try {
-      return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).href;
+      return (
+        instagramMediaUrl(value) ||
+        new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).href
+      );
     } catch {
       return value;
     }

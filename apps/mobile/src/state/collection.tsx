@@ -18,6 +18,7 @@ import type { SavedItem } from '../shared/types';
 import { startCollectionSync } from '../shared/utils/cloudSync';
 import { createQuickCaptures } from '../shared/utils/quickCapture';
 import { applyLinkPreview, fetchLinkPreview } from '../shared/utils/fetchPreview';
+import { isInstagramUrl } from '../shared/utils/instagram';
 import { auth, login, logout, onAuthStateChanged, type User } from '../services/auth';
 import { cloudStore, CloudSyncError } from '../services/cloud-store';
 import { palettes } from '../theme';
@@ -53,6 +54,8 @@ function subscribeCollection(listener: () => void) {
 
 function needsLinkPreviewRetry(item: SavedItem): boolean {
   if (item.type === 'link') {
+    if (isInstagramUrl(item.url)) return false;
+
     return (
       !item.description && (!item.title || [item.domain, item.url, 'Link'].includes(item.title))
     );
@@ -67,9 +70,6 @@ function needsLinkPreviewRetry(item: SavedItem): boolean {
   }
   if (item.type === 'x_post') {
     return !item.content || /^Post by @\w+ on X$|^Post on X$/u.test(item.content);
-  }
-  if (item.type === 'instagram_post') {
-    return !item.caption;
   }
 
   return false;
@@ -290,7 +290,7 @@ function useCollectionState(shareOnly: boolean) {
             const { item, forceFresh } = previewQueue.current.shift()!;
             const url = 'url' in item ? item.url : 'postUrl' in item ? item.postUrl : undefined;
 
-            if (!url) continue;
+            if (!url || isInstagramUrl(url)) continue;
 
             previewRetriedAtRef.current.set(item.id, Date.now());
             const preview = await fetchLinkPreview(url, forceFresh);

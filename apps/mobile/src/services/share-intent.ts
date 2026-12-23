@@ -222,6 +222,7 @@ export async function processShareIntent(
           item.title === 'X post' ||
           item.title === 'Reddit post' ||
           item.title === 'Instagram post' ||
+          item.title === 'Instagram reel' ||
           item.title.startsWith('http') ||
           ('domain' in item && item.title === item.domain)
         ) {

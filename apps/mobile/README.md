@@ -198,3 +198,13 @@ Quick Add streams responses into the editor, preserves partial drafts on interru
 ## Source layout
 
 `src/theme.ts` owns the palette, typography, and spacing. `src/app/` contains native routes; `src/components/` contains native UI; `src/state/` owns serialized local writes and sync; `src/services/` connects Firebase and platform-specific Google login; `src/shared/` holds the existing web app’s data types, detection, preview, and sync logic. Tests cover malformed data, safe URLs, chunked storage failures, draft creation, cloud merging, retries, and deletion behavior.
+
+### Instagram saves and public embeds
+
+Instagram post, reel and legacy IGTV permalinks are saved immediately, without tracking parameters. Profile, story and shortened share links remain ordinary links; open them in Instagram and copy the direct post link if a live preview is wanted. Older saved media or captions are not deleted.
+
+In a saved post's detail view, tap **Load public post**. Anything requests the official [Instagram oEmbed endpoint](https://developers.facebook.com/docs/graph-api/reference/instagram-oembed/) (Graph API v27), then displays the returned HTML in an isolated WebView. The URL is sent directly to Meta only when the user requests the preview; no Instagram login or app secret is required, no cookies are shared with the app, and no third-party scraper is used. HTML is kept briefly in memory, never stored or synced. The original link remains available when offline, rate-limited, deleted, private, or embedding is disabled.
+
+Meta's [oEmbed changes](https://developers.facebook.com/docs/graph-api/changelog/non-versioned-changes/nvc-2025/) removed separate author and thumbnail fields in 2025. Official embeds are for display, not downloading or extracting raw media, captions, likes or comments. Meta documents tokenless access at 1,000 requests per endpoint per hour (approved Meta oEmbed Read apps can use an access token for a higher quota); the app deduplicates concurrent requests, does not automatically retry and respects throttling. No provider offers an authorized unlimited API for arbitrary Instagram post data.
+
+This change adds Expo SDK 58's compatible `react-native-webview` native dependency. Build a new Android/iOS binary before using it; do not ship as an OTA-only update to a binary without the module. Test the public post and a reel on a real device, along with offline, private and disabled-embed fallbacks, before release.
