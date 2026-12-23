@@ -62,6 +62,7 @@ export const QuickCaptureToolbar = memo(function QuickCaptureToolbar({
           : result && ai.generated?.truncated
             ? 'Length limit reached. Edit or undo to continue.'
             : '');
+
   return (
     <View style={styles.toolbar}>
       {!!status && (

@@ -8,6 +8,9 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
+The current Expo SDK reference is https://docs.expo.dev/versions/v58.0.0/.
+The app uses Reanimated 4.9 and Worklets 0.15 together for shared element transitions. Check their upstream compatibility with React Native before changing either pin, and rebuild the native client when either version changes.
+
 ## Commands
 
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).

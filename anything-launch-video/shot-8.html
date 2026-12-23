@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .space-horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 700px;
+    z-index: 2;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .space-horizon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+    image-rendering: pixelated;
+  }
+  .space-fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #101011 0%, transparent 45%, #101011 100%);
+    z-index: 4;
+  }
+  .px-star {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    background: #efeee1;
+    box-shadow: 0 -6px #efeee1, 0 6px #efeee1, -6px 0 #efeee1, 6px 0 #efeee1;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="stage stage-dark">
+  <div class="space-horizon" id="spaceBox">
+    <img src="assets/hero-space.webp" alt="">
+  </div>
+  <div class="space-fade"></div>
+  <div class="px-star" id="s1" style="left:28%;top:26%;"></div>
+  <div class="px-star" id="s2" style="left:72%;top:22%;"></div>
+  <div class="px-star" id="s3" style="left:61%;top:38%;"></div>
+  <div class="center-mark" id="mark"><img src="assets/anything-mark.png" alt=""></div>
+</div>
+
+<script type="module">
+import { clamp, lerp, easeInOutCubic, preloadAssets } from './shared.js';
+
+const spaceBox = document.getElementById('spaceBox');
+const markEl = document.getElementById('mark');
+const stars = ['s1', 's2', 's3'].map(id => document.getElementById(id));
+
+window.film = {
+  duration: 0.804,
+  ready: preloadAssets(['assets/anything-mark.png', 'assets/hero-space.webp']),
+  frame(t) {
+    const p = easeInOutCubic(clamp(t / 0.804));
+    // Horizon swells softly and fades back into calm obsidian before the finale wordmark
+    const horizonOp = Math.sin(p * Math.PI);
+    spaceBox.style.opacity = (horizonOp * 0.82).toFixed(3);
+    spaceBox.style.transform = `translateY(${lerp(90, -25, p).toFixed(1)}px) scale(${lerp(1.02, 1.08, p).toFixed(4)})`;
+
+    stars.forEach((s, idx) => {
+      s.style.opacity = (horizonOp * (0.5 + 0.5 * Math.sin(t * 10 + idx * 2))).toFixed(3);
+    });
+
+    markEl.style.transform = `translate(-50%, -50%) scale(${lerp(1.0, 1.08, Math.sin(p * Math.PI)).toFixed(4)})`;
+  }
+};
+</script>
+</body>
+</html>

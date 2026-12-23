@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
 import { BlurTargetView } from 'expo-blur';
-import Image from 'react-native-fast-image';
+import { AnimatedFastImage, photoTransition } from '../components/adaptive-image';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -252,12 +252,14 @@ export default function Settings() {
               }}
             >
               {user?.photoURL ? (
-                <Image
+                <AnimatedFastImage
+                  sharedTransitionTag="profile-avatar"
+                  sharedTransitionStyle={photoTransition}
                   source={{ uri: user.photoURL }}
                   style={{
                     width: state.pro ? 40 : 44,
                     height: state.pro ? 40 : 44,
-                    borderRadius: 22,
+                    borderRadius: state.pro ? 20 : 22,
                   }}
                 />
               ) : (

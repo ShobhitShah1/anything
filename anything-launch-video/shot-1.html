@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .chaos-item {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: var(--dark-elevated);
+    border: 1px solid rgba(240, 238, 230, 0.16);
+    border-radius: 16px;
+    padding: 18px 24px;
+    color: var(--ink-light);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    will-change: transform, opacity;
+    white-space: nowrap;
+  }
+  .chaos-label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-light-muted);
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dot-red { width: 7px; height: 7px; border-radius: 50%; background: #e05d5d; display: inline-block; }
+  .dot-amber { width: 7px; height: 7px; border-radius: 50%; background: #d9a043; display: inline-block; }
+  .dot-slate { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-bright); display: inline-block; }
+  .chaos-title {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+  .chaos-sub {
+    font-size: 14px;
+    color: #7c7b75;
+    margin-top: 3px;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .mini-tab {
+    background: #27272c;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 14px;
+    color: #cfcdc5;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .mini-tab.badge {
+    background: rgba(224, 93, 93, 0.16);
+    border-color: rgba(224, 93, 93, 0.35);
+    color: #f38b8b;
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+  .dm-bubble {
+    background: #1c2823;
+    border-color: rgba(94, 184, 136, 0.25);
+  }
+  .mark-halo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 320px;
+    height: 320px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(72, 92, 138, 0.26) 0%, transparent 70%);
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="stage stage-dark">
+  <div class="pixel-grid-bg"></div>
+  <div class="vignette-dark"></div>
+  <div class="mark-halo" id="halo"></div>
+  <div class="center-mark" id="mark"><img src="assets/anything-mark.png" alt=""></div>
+
+  <div class="chaos-item" id="c0">
+    <div class="chaos-label"><span class="dot-red"></span>Chrome · Window 3</div>
+    <div class="tab-bar">
+      <span class="mini-tab">figma-tokens...</span>
+      <span class="mini-tab">react-spring...</span>
+      <span class="mini-tab">docs/api...</span>
+      <span class="mini-tab badge">99+ tabs</span>
+    </div>
+  </div>
+
+  <div class="chaos-item dm-bubble" id="c1">
+    <div class="chaos-label"><span class="dot-amber"></span>You (Self DM) · 11:42 PM</div>
+    <div class="chaos-title">check this later: x.com/status/184...</div>
+    <div class="chaos-sub">Buried under 43 other messages</div>
+  </div>
+
+  <div class="chaos-item" id="c2">
+    <div class="chaos-label"><span class="dot-slate"></span>X Bookmarks</div>
+    <div class="chaos-title">412 saved threads — zero search</div>
+  </div>
+
+  <div class="chaos-item" id="c3">
+    <div class="chaos-label"><span class="dot-amber"></span>Desktop · Screenshot 2026-10-14</div>
+    <div class="chaos-title mono" style="font-size:19px;">untitled-snippet-final-v3.txt</div>
+  </div>
+
+  <div class="chaos-item" id="c4">
+    <div class="chaos-label"><span class="dot-red"></span>Instagram · Saved</div>
+    <div class="chaos-title">Lost in "All Posts"</div>
+  </div>
+
+  <div class="chaos-item" id="c5">
+    <div class="chaos-label"><span class="dot-slate"></span>Notes App</div>
+    <div class="chaos-title serif-italic">Where did I save that link?</div>
+  </div>
+</div>
+
+<script type="module">
+import { clamp, lerp, spring, easeOutExpo, easeInOutCubic, segment, preloadAssets } from './shared.js';
+
+const items = [
+  { id: 'c0', start: 0.25, x: -460, y: -270, rot: -3.5 },
+  { id: 'c1', start: 0.48, x: 450,  y: -230, rot: 2.8 },
+  { id: 'c2', start: 0.72, x: -500, y: 185,  rot: 2.2 },
+  { id: 'c3', start: 0.94, x: 470,  y: 220,  rot: -2.6 },
+  { id: 'c4', start: 1.15, x: -60,  y: -355, rot: 1.2 },
+  { id: 'c5', start: 1.32, x: 50,   y: 345,  rot: -1.4 },
+];
+
+const markEl = document.getElementById('mark');
+const haloEl = document.getElementById('halo');
+
+window.film = {
+  duration: 2.143,
+  ready: preloadAssets(['assets/anything-mark.png']),
+  frame(t) {
+    // Center mark starts visible at t=0, springs cleanly, then compresses slightly at the end
+    const introS = spring(t + 0.04, 19, 0.62);
+    const collapse = easeInOutCubic(segment(t, 1.82, 0.32));
+    const markScale = lerp(0.86, 1.0, introS) * lerp(1, 0.88, collapse);
+    markEl.style.opacity = '1';
+    markEl.style.transform = `translate(-50%, -50%) scale(${markScale.toFixed(4)})`;
+
+    haloEl.style.opacity = (0.55 + 0.35 * Math.sin(t * 5)).toFixed(3);
+    haloEl.style.transform = `translate(-50%, -50%) scale(${lerp(0.6, 1.15, introS).toFixed(3)})`;
+
+    for (const item of items) {
+      const el = document.getElementById(item.id);
+      const localT = t - item.start;
+      const pop = spring(localT, 22, 0.7);
+      // Slight subtle jitter when crowded, then suck toward center on collapse
+      const x = lerp(item.x * 1.18, item.x, pop) * lerp(1, 0.18, collapse);
+      const y = lerp(item.y * 1.18, item.y, pop) * lerp(1, 0.18, collapse);
+      const sc = lerp(0.75, 1, pop) * lerp(1, 0.25, collapse);
+      const op = clamp(localT / 0.1) * (1 - clamp((collapse - 0.35) / 0.65));
+      const rot = item.rot * lerp(1, 0, collapse);
+      el.style.opacity = op.toFixed(3);
+      el.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px)) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+    }
+  }
+};
+</script>
+</body>
+</html>

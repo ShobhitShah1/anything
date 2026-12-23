@@ -2,7 +2,7 @@ import { memo, useRef, type ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Image from 'react-native-fast-image';
 import { CardFrame, MotionPosition } from './collection-motion';
-import { AdaptiveImage } from './adaptive-image';
+import { AdaptiveImage, AnimatedFastImage, photoTransition } from './adaptive-image';
 import { MarkdownContent } from './markdown-content';
 import { HighlightedText, renderHighlightedTextNodes } from './highlighted-text';
 import type { SearchMatchContext } from '../utils/search';
@@ -59,6 +59,7 @@ export const SaveCard = memo(function SaveCard({
   highlightTerms,
   matchContext,
   onOpen,
+  sharedTransition = true,
 }: {
   item: SavedItem;
   width: number;
@@ -73,6 +74,7 @@ export const SaveCard = memo(function SaveCard({
   highlightTerms?: readonly string[];
   matchContext?: SearchMatchContext;
   onOpen?: (item: SavedItem) => void;
+  sharedTransition?: boolean;
 }) {
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const showMenu = () =>
@@ -82,6 +84,7 @@ export const SaveCard = memo(function SaveCard({
   const { colors, dark } = useCollection();
   const mediaHeight = 124;
   const image = itemImage(item);
+  const sharedTag = sharedTransition && image ? `photo:${item.id}` : undefined;
   const gallery = imageSet(item);
   const cardWidthInfo = cardWidths(width, list, !!image);
   const { width: cardWidth, contentWidth } = cardWidthInfo;
@@ -477,7 +480,9 @@ export const SaveCard = memo(function SaveCard({
               }}
             >
               <View style={{ width: Math.round(cardWidth * 0.4), height: 166 }}>
-                <Image
+                <AnimatedFastImage
+                  sharedTransitionTag={sharedTag}
+                  sharedTransitionStyle={sharedTag ? photoTransition : undefined}
                   source={{ uri: gallery[0].uri }}
                   objectFit="cover"
                   transition={0}
@@ -571,37 +576,47 @@ export const SaveCard = memo(function SaveCard({
                   >
                     {listImageColumns.map((column, columnIndex) => (
                       <View key={columnIndex} style={{ flex: 1, gap: 2 }}>
-                        {column.map(({ uri }, imageIndex) => (
-                          <View
-                            key={`${uri.slice(-24)}-${imageIndex}`}
-                            style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-                          >
-                            <Image
-                              source={{ uri }}
-                              objectFit="cover"
-                              transition={0}
-                              style={{ width: '100%', height: '100%' }}
-                            />
-                            {gallery.length > 4 && columnIndex === 1 && imageIndex === 1 && (
-                              <View
-                                style={{
-                                  position: 'absolute',
-                                  inset: 0,
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  backgroundColor: '#00000066',
-                                }}
-                              >
-                                <Text
-                                  allowFontScaling={false}
-                                  style={{ color: '#ffffff', fontSize: 14, fontWeight: '600' }}
+                        {column.map(({ uri }, imageIndex) => {
+                          const isLeadPhoto = columnIndex === 0 && imageIndex === 0;
+                          const ThumbnailImage =
+                            isLeadPhoto && sharedTag ? AnimatedFastImage : Image;
+
+                          return (
+                            <View
+                              key={`${uri.slice(-24)}-${imageIndex}`}
+                              style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
+                            >
+                              <ThumbnailImage
+                                sharedTransitionTag={isLeadPhoto ? sharedTag : undefined}
+                                sharedTransitionStyle={
+                                  isLeadPhoto && sharedTag ? photoTransition : undefined
+                                }
+                                source={{ uri }}
+                                objectFit="cover"
+                                transition={0}
+                                style={{ width: '100%', height: '100%' }}
+                              />
+                              {gallery.length > 4 && columnIndex === 1 && imageIndex === 1 && (
+                                <View
+                                  style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: '#00000066',
+                                  }}
                                 >
-                                  +{gallery.length - 4}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        ))}
+                                  <Text
+                                    allowFontScaling={false}
+                                    style={{ color: '#ffffff', fontSize: 14, fontWeight: '600' }}
+                                  >
+                                    +{gallery.length - 4}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
                       </View>
                     ))}
                   </View>
@@ -616,7 +631,9 @@ export const SaveCard = memo(function SaveCard({
                       backgroundColor: colors.canvas,
                     }}
                   >
-                    <Image
+                    <AnimatedFastImage
+                      sharedTransitionTag={sharedTag}
+                      sharedTransitionStyle={sharedTag ? photoTransition : undefined}
                       source={{ uri: gallery[0].uri }}
                       objectFit="cover"
                       transition={0}
@@ -652,7 +669,9 @@ export const SaveCard = memo(function SaveCard({
                       backgroundColor: colors.canvas,
                     }}
                   >
-                    <Image
+                    <AnimatedFastImage
+                      sharedTransitionTag={sharedTag}
+                      sharedTransitionStyle={sharedTag ? photoTransition : undefined}
                       source={{ uri: gallery[0].uri }}
                       objectFit="cover"
                       transition={0}
@@ -695,6 +714,7 @@ export const SaveCard = memo(function SaveCard({
                 ) : (
                   <AdaptiveImage
                     key={image}
+                    sharedTransitionTag={sharedTag}
                     width={list ? 104 : cardWidth}
                     thumbnailHeight={mediaHeight}
                     onReady={onPreviewReady}

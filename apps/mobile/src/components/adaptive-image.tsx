@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLayoutState } from '@shopify/flash-list';
 import Image, { type Priority } from 'react-native-fast-image';
-import Animated from 'react-native-reanimated';
+import Animated, { Easing, SharedTransition } from 'react-native-reanimated';
 import { Image as NativeImage, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useCollectionTransition } from './collection-motion';
 import { containedMedia } from '../utils/motion-geometry';
@@ -9,7 +9,13 @@ import { imageRatio } from '../utils/image-ratio';
 import { useCollection } from '../state/collection';
 
 const ratios = new Map<string, number>();
-const AnimatedImage = Animated.createAnimatedComponent(Image);
+const loadedMedia = new Set<string>();
+const mediaKey = (uri: string) =>
+  uri.length <= 2048 ? uri : `${uri.slice(0, 64)}:${uri.length}:${uri.slice(-32)}`;
+export const AnimatedFastImage = Animated.createAnimatedComponent(Image);
+export const photoTransition = SharedTransition.duration(220).easing(
+  Easing.bezier(0.23, 1, 0.32, 1),
+);
 
 export function AdaptiveImage({
   uri,
@@ -22,6 +28,7 @@ export function AdaptiveImage({
   style,
   onReady,
   priority = 'normal',
+  sharedTransitionTag,
 }: {
   onReady?: () => void;
   priority?: Priority;
@@ -33,6 +40,7 @@ export function AdaptiveImage({
   objectFit?: 'cover' | 'contain';
   animateLayout?: boolean;
   style?: StyleProp<ViewStyle>;
+  sharedTransitionTag?: string;
 }) {
   const { colors } = useCollection();
   const [status, setStatus] = useState<{
@@ -67,7 +75,9 @@ export function AdaptiveImage({
     [objectFit, mediaWidth, mediaHeight, aspectRatio],
   );
   const layout = useCollectionTransition('media');
-  const MediaImage = animateLayout ? AnimatedImage : Image;
+  const MediaImage = animateLayout || sharedTransitionTag ? AnimatedFastImage : Image;
+  const cacheKey = mediaKey(uri);
+  const showPlaceholder = !imageLoaded && !(sharedTransitionTag && loadedMedia.has(cacheKey));
 
   useEffect(() => {
     if (status.uri !== uri || !status.failed || status.retry) return;
@@ -97,8 +107,22 @@ export function AdaptiveImage({
         style,
       ]}
     >
+      {showPlaceholder && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <NativeImage
+            source={require('../../assets/brand-mark.png')}
+            resizeMode="contain"
+            style={{ width: 28, height: 28, tintColor: colors.muted, opacity: 0.55 }}
+          />
+        </View>
+      )}
       <MediaImage
         layout={animateLayout ? layout : undefined}
+        sharedTransitionTag={sharedTransitionTag}
+        sharedTransitionStyle={sharedTransitionTag ? photoTransition : undefined}
         source={source}
         recyclingKey={uri}
         objectFit={objectFit}
@@ -114,6 +138,8 @@ export function AdaptiveImage({
         }}
         onLoad={({ nativeEvent }) => {
           setStatus({ uri, loaded: true, failed: false, retry: false });
+          if (loadedMedia.size >= 256) loadedMedia.delete(loadedMedia.keys().next().value!);
+          loadedMedia.add(cacheKey);
           onReady?.();
 
           const measured = imageRatio(nativeEvent.width, nativeEvent.height);
@@ -128,30 +154,16 @@ export function AdaptiveImage({
             setLoaded({ uri, ratio: measured });
           }
         }}
-        style={[
-          {
-            position: 'absolute',
-            left: rect.x,
-            top: rect.y,
-            width: rect.width,
-            height: rect.height,
-            transformOrigin: 'top left',
-            borderRadius: 0,
-          },
-        ]}
+        style={{
+          position: 'absolute',
+          left: rect.x,
+          top: rect.y,
+          width: rect.width,
+          height: rect.height,
+          ...(animateLayout ? { transformOrigin: 'top left' } : {}),
+          borderRadius: 0,
+        }}
       />
-      {!imageLoaded && (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <NativeImage
-            source={require('../../assets/brand-mark.png')}
-            resizeMode="contain"
-            style={{ width: 28, height: 28, tintColor: colors.muted, opacity: 0.55 }}
-          />
-        </View>
-      )}
     </View>
   );
 }

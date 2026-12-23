@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   slug: 'anything',
   scheme: 'anything',
-  version: '0.0.38',
+  version: '0.0.40',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'app.anything.mobile',
-    versionCode: 38,
+    versionCode: 40,
     softwareKeyboardLayoutMode: 'resize',
     adaptiveIcon: {
       foregroundImage: './assets/icon-foreground.png',
@@ -65,11 +65,14 @@ const config: ExpoConfig = {
     './plugins/with-android-res-configs.cjs',
     './plugins/with-firebase-analytics.cjs',
     './plugins/with-fingerprint-fix.cjs',
+    './plugins/with-worklets-api-target.cjs',
     './plugins/with-signing.cjs',
     'expo-router',
     ['expo-navigation-bar', { enforceContrast: false }],
     'react-native-fast-image',
     'expo-asset',
+    'expo-sharing',
+    'expo-status-bar',
     [
       'expo-share-intent',
       {

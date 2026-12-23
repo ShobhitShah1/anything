@@ -29,7 +29,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Image from 'react-native-fast-image';
+import { AnimatedFastImage, photoTransition } from '../components/adaptive-image';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { BlurTargetView } from 'expo-blur';
 import { useScrollHeader } from '../components/use-scroll-header';
@@ -127,12 +127,7 @@ export default function Home() {
     },
     [brandScrollProgress, reducedMotion],
   );
-  const {
-    targetRef,
-    topInset,
-    onScroll,
-    options: headerOptions,
-  } = useScrollHeader(undefined, {
+  const { targetRef, topInset, onScroll } = useScrollHeader(undefined, {
     customBlur: false,
     onScrolledChange: updateBrandScroll,
   });
@@ -440,11 +435,7 @@ export default function Home() {
     const progress = selectionMorph.get();
     const targetWidth = Math.min(520, width - 32);
     const activeBarHeight = 58 + frame.get().paddingBottom + 4;
-    const barScaleOffset = interpolate(
-      progress,
-      [0, 1],
-      [(shapeHeight - activeBarHeight) / 2, 0],
-    );
+    const barScaleOffset = interpolate(progress, [0, 1], [(shapeHeight - activeBarHeight) / 2, 0]);
 
     return {
       opacity: interpolate(progress, [0, 1], [captureVisibility.get(), 1]),
@@ -737,19 +728,17 @@ export default function Home() {
     </View>
   );
 
+  const showHeaderBackground = Boolean(data.items.length || captureOpen);
   const screenOptions = useMemo(
     () => ({
-      ...headerOptions,
       title: 'anything.',
-      headerTitle: () => <View />,
-      headerBackground:
-        !data.items.length && !captureOpen ? () => null : headerOptions.headerBackground,
-      headerStyle: {
-        backgroundColor:
-          !data.items.length && !captureOpen
-            ? 'transparent'
-            : (headerOptions.headerStyle?.backgroundColor ?? colors.canvas),
-      },
+      headerShown: false,
+    }),
+    [],
+  );
+
+  const headerParts = useMemo(
+    () => ({
       headerLeft: () => (
         <View style={{ height: 44, justifyContent: 'center', minWidth: 160 }}>
           {/* Home Brandmark Title */}
@@ -860,12 +849,14 @@ export default function Home() {
                 }}
               >
                 {state.user?.photoURL ? (
-                  <Image
+                  <AnimatedFastImage
+                    sharedTransitionTag="profile-avatar"
+                    sharedTransitionStyle={photoTransition}
                     source={{ uri: state.user.photoURL }}
                     style={{
                       width: state.pro ? 28 : 32,
                       height: state.pro ? 28 : 32,
-                      borderRadius: 16,
+                      borderRadius: state.pro ? 14 : 16,
                     }}
                   />
                 ) : (
@@ -906,508 +897,532 @@ export default function Home() {
       ),
     }),
     [
-      headerOptions,
-      captureOpen,
-      colors.canvas,
-      colors.ink,
-      data.items.length,
-      router,
-      homeHeaderStyle,
+      ai.generated,
+      ai.undo,
+      aiWorking,
       brandNameStyle,
       captureHeaderStyle,
+      captureOpen,
+      colors.ink,
       dismissCapture,
-      state.user,
-      state.pro,
-      ai.generated,
+      homeHeaderStyle,
+      router,
       saving,
-      aiWorking,
-      ai.undo,
+      state.pro,
+      state.user,
     ],
   );
 
-  return (
-    <BlurTargetView
-      ref={targetRef}
-      onLayout={({ nativeEvent }) => setViewHeight(nativeEvent.layout.height)}
-      style={{ flex: 1, backgroundColor: colors.canvas }}
+  const homeHeader = (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: topInset,
+        paddingTop: insets.top,
+        paddingHorizontal: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: showHeaderBackground ? colors.canvas : 'transparent',
+        zIndex: 20,
+      }}
     >
-      <Stack.Screen options={screenOptions} />
+      {headerParts.headerLeft()}
+      {headerParts.headerRight()}
+    </View>
+  );
 
-      {data.items.length ? (
-        <CollectionMotion value={collectionMotion}>
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <Stack.Screen options={screenOptions} />
+      <BlurTargetView
+        ref={targetRef}
+        onLayout={({ nativeEvent }) => setViewHeight(nativeEvent.layout.height)}
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+      >
+        {data.items.length ? (
+          <CollectionMotion value={collectionMotion}>
+            <View
+              style={{ flex: 1 }}
+              accessibilityElementsHidden={captureOpen}
+              importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
+            >
+              <FlashList
+                ref={listRef}
+                extraData={listExtraData}
+                CellRendererComponent={CollectionCell}
+                data={feed.entries}
+                masonry
+                numColumns={columns}
+                maxItemsInRecyclePool={18}
+                keyExtractor={(entry) => entry.id}
+                getItemType={(entry) => (entry.kind === 'ad' ? 'native_ad' : entry.item.type)}
+                contentInsetAdjustmentBehavior="never"
+                onScroll={handleScroll}
+                scrollEventThrottle={16}
+                scrollIndicatorInsets={{ top: topInset }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{
+                  paddingHorizontal: space.md,
+                  paddingTop: topInset,
+                  paddingBottom: captureInset,
+                }}
+                style={{
+                  width: '100%',
+                  alignSelf: 'center',
+                }}
+                ListHeaderComponent={controls}
+                renderItem={renderCollectionEntry}
+                ListEmptyComponent={
+                  <View
+                    style={{
+                      minHeight: Math.max(0, height - topInset - controlsHeight - captureInset),
+                      paddingVertical: 24,
+                      paddingHorizontal: 24,
+                      width: '100%',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 12,
+                    }}
+                  >
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        ...type.caption,
+                        letterSpacing: 2,
+                        color: colors.muted,
+                        textAlign: 'center',
+                      }}
+                    >
+                      {query ? 'SEARCH' : folderName ? 'YOUR FOLDER' : 'YOUR COLLECTION'}
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        ...type.title,
+                        fontSize: 34,
+                        lineHeight: 40,
+                        fontFamily: fonts.editorial,
+                        color: colors.ink,
+                        textAlign: 'center',
+                      }}
+                    >
+                      {query
+                        ? 'No matching finds.'
+                        : folderName
+                          ? 'Your first find goes here.'
+                          : filter === 'pinned'
+                            ? 'Nothing pinned. Yet.'
+                            : filter === 'note'
+                              ? 'A thought starts here.'
+                              : filter === 'image'
+                                ? 'A little room for inspiration.'
+                                : 'Your next find goes here.'}
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        ...type.small,
+                        color: colors.muted,
+                        textAlign: 'center',
+                        maxWidth: 280,
+                      }}
+                    >
+                      {query
+                        ? 'Try a shorter search, or look through all your finds.'
+                        : folderName
+                          ? `Save something to ${folderName}, or move a find here from your collection.`
+                          : filter === 'pinned'
+                            ? 'Hold a card and choose Pin find to keep it close.'
+                            : filter === 'note'
+                              ? 'Save a note, an idea, or a line worth remembering.'
+                              : filter === 'image'
+                                ? 'Save an image you want to come back to.'
+                                : 'Save something here, or try another filter.'}
+                    </Text>
+                    {!query && filter !== 'pinned' && (
+                      <Action
+                        title={filter === 'note' ? 'Write a note' : 'Save something'}
+                        onPress={openCapture}
+                      />
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setQuery('');
+                        setFilter('all');
+                        router.setParams({ folder: '' });
+                      }}
+                      style={{
+                        minHeight: 44,
+                        paddingHorizontal: 14,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={{ color: colors.accent }}>
+                        See all finds
+                      </Text>
+                    </Pressable>
+                  </View>
+                }
+              />
+            </View>
+          </CollectionMotion>
+        ) : (
           <View
             style={{ flex: 1 }}
             accessibilityElementsHidden={captureOpen}
             importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
           >
-            <FlashList
-              ref={listRef}
-              extraData={listExtraData}
-              CellRendererComponent={CollectionCell}
-              data={feed.entries}
-              masonry
-              numColumns={columns}
-              maxItemsInRecyclePool={18}
-              keyExtractor={(entry) => entry.id}
-              getItemType={(entry) => (entry.kind === 'ad' ? 'native_ad' : entry.item.type)}
-              contentInsetAdjustmentBehavior="never"
+            <WelcomeScene
+              onOpenCapture={() => openCapture('auto')}
+              topInset={topInset}
+              captureInset={captureInset}
               onScroll={handleScroll}
-              scrollEventThrottle={16}
-              scrollIndicatorInsets={{ top: topInset }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{
-                paddingHorizontal: space.md,
-                paddingTop: topInset,
-                paddingBottom: captureInset,
-              }}
-              style={{
-                width: '100%',
-                alignSelf: 'center',
-              }}
-              ListHeaderComponent={controls}
-              renderItem={renderCollectionEntry}
-              ListEmptyComponent={
-                <View
-                  style={{
-                    minHeight: Math.max(0, height - topInset - controlsHeight - captureInset),
-                    paddingVertical: 24,
-                    paddingHorizontal: 24,
-                    width: '100%',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <Text
-                    allowFontScaling={false}
-                    style={{
-                      ...type.caption,
-                      letterSpacing: 2,
-                      color: colors.muted,
-                      textAlign: 'center',
-                    }}
-                  >
-                    {query ? 'SEARCH' : folderName ? 'YOUR FOLDER' : 'YOUR COLLECTION'}
-                  </Text>
-                  <Text
-                    allowFontScaling={false}
-                    style={{
-                      ...type.title,
-                      fontSize: 34,
-                      lineHeight: 40,
-                      fontFamily: fonts.editorial,
-                      color: colors.ink,
-                      textAlign: 'center',
-                    }}
-                  >
-                    {query
-                      ? 'No matching finds.'
-                      : folderName
-                        ? 'Your first find goes here.'
-                        : filter === 'pinned'
-                          ? 'Nothing pinned. Yet.'
-                          : filter === 'note'
-                            ? 'A thought starts here.'
-                            : filter === 'image'
-                              ? 'A little room for inspiration.'
-                              : 'Your next find goes here.'}
-                  </Text>
-                  <Text
-                    allowFontScaling={false}
-                    style={{
-                      ...type.small,
-                      color: colors.muted,
-                      textAlign: 'center',
-                      maxWidth: 280,
-                    }}
-                  >
-                    {query
-                      ? 'Try a shorter search, or look through all your finds.'
-                      : folderName
-                        ? `Save something to ${folderName}, or move a find here from your collection.`
-                        : filter === 'pinned'
-                          ? 'Hold a card and choose Pin find to keep it close.'
-                          : filter === 'note'
-                            ? 'Save a note, an idea, or a line worth remembering.'
-                            : filter === 'image'
-                              ? 'Save an image you want to come back to.'
-                              : 'Save something here, or try another filter.'}
-                  </Text>
-                  {!query && filter !== 'pinned' && (
-                    <Action
-                      title={filter === 'note' ? 'Write a note' : 'Save something'}
-                      onPress={openCapture}
-                    />
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setQuery('');
-                      setFilter('all');
-                      router.setParams({ folder: '' });
-                    }}
-                    style={{
-                      minHeight: 44,
-                      paddingHorizontal: 14,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text allowFontScaling={false} style={{ color: colors.accent }}>
-                      See all finds
-                    </Text>
-                  </Pressable>
-                </View>
-              }
             />
           </View>
-        </CollectionMotion>
-      ) : (
-        <View
-          style={{ flex: 1 }}
-          accessibilityElementsHidden={captureOpen}
-          importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
-        >
-          <WelcomeScene
-            onOpenCapture={() => openCapture('auto')}
-            topInset={topInset}
-            captureInset={captureInset}
-            onScroll={handleScroll}
-          />
-        </View>
-      )}
+        )}
 
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: -4,
-            height: shapeHeight,
-            zIndex: 5,
-            backgroundColor: colors.paper,
-            borderTopColor: colors.line,
-          },
-          selectionShapeStyle,
-        ]}
-      />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: -4,
+              height: shapeHeight,
+              zIndex: 5,
+              backgroundColor: colors.paper,
+              borderTopColor: colors.line,
+            },
+            selectionShapeStyle,
+          ]}
+        />
 
-      <Animated.View
-        pointerEvents={selecting ? 'none' : 'box-none'}
-        collapsable={false}
-        animatedProps={captureProps}
-        accessibilityViewIsModal={captureOpen}
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            overflow: 'hidden',
-            zIndex: 6,
-          },
-          captureWindowStyle,
-          captureStyle,
-        ]}
-      >
         <Animated.View
-          pointerEvents="box-none"
-          style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, captureRevealStyle]}
-        >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: colors.canvas },
-              captureBackdropStyle,
-            ]}
-          />
-          <Animated.View
-            pointerEvents={captureOpen ? 'auto' : 'none'}
-            accessibilityElementsHidden={!captureOpen}
-            importantForAccessibility={captureOpen ? 'auto' : 'no-hide-descendants'}
-            style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, captureEditorStyle]}
-          >
-            {captureOpen && (
-              <AiEditorLight
-                active={ai.enabled || ['listening', 'starting', 'finishing'].includes(ai.phase)}
-                working={aiWorking}
-              />
-            )}
-            <View
-              style={{
-                flex: 1,
-                minHeight: 0,
-                flexDirection: 'row',
-                maxWidth: 720,
-                width: '100%',
-                alignSelf: 'center',
-              }}
-            >
-              <TextInput
-                allowFontScaling={false}
-                ref={quickRef}
-                accessibilityLabel={
-                  captureOpen && ai.enabled ? 'What should AI make?' : 'Quick add text'
-                }
-                placeholder={
-                  captureOpen && ai.enabled ? 'What should I make?' : 'Keep something...'
-                }
-                placeholderTextColor={colors.muted}
-                value={quickText}
-                autoCorrect={false}
-                autoCapitalize="none"
-                selection={
-                  ai.phase === 'streaming' || ai.phase === 'listening' || ai.phase === 'finishing'
-                    ? { start: quickText.length, end: quickText.length }
-                    : undefined
-                }
-                onChangeText={setQuickText}
-                editable={captureOpen && !saving && !aiWorking}
-                multiline
-                textAlignVertical="top"
-                style={{
-                  display: rendered || generating ? 'none' : 'flex',
-                  flex: 1,
-                  minHeight: 0,
-                  minWidth: 0,
-                  paddingHorizontal: 20,
-                  paddingVertical: quickCode ? 14 : 16,
-                  fontFamily: quickCode ? fonts.mono : undefined,
-                  backgroundColor: 'transparent',
-                  fontSize: quickCode ? 14 : type.body.fontSize,
-                  lineHeight: quickCode ? 23 : type.body.lineHeight,
-                  includeFontPadding: false,
-                  color: colors.ink,
-                }}
-              />
-              {(rendered || generating) && (
-                <ScrollView
-                  ref={responseRef}
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: 32 }}
-                  onScroll={({
-                    nativeEvent: { contentOffset, contentSize, layoutMeasurement },
-                  }) => {
-                    followResponse.current =
-                      contentOffset.y + layoutMeasurement.height >= contentSize.height - 64;
-                  }}
-                  scrollEventThrottle={100}
-                  onContentSizeChange={() => {
-                    if (ai.phase === 'streaming' && followResponse.current)
-                      responseRef.current?.scrollToEnd({ animated: false });
-                  }}
-                >
-                  <AiResponseStatus
-                    prompt={
-                      generating && ai.phase === 'thinking' ? quickText : ai.generated?.prompt || ''
-                    }
-                    phase={generationPhase}
-                  />
-                  {ai.phase !== 'thinking' && (
-                    <MarkdownContent text={quickText} streaming={ai.phase === 'streaming'} />
-                  )}
-                </ScrollView>
-              )}
-            </View>
-            <QuickCaptureToolbar
-              ai={ai}
-              hasText={hasText}
-              saving={saving}
-              rendered={rendered}
-              onEdit={handleEdit}
-              onSave={quickSaveText}
-            />
-          </Animated.View>
-        </Animated.View>
-        <Animated.View
-          pointerEvents={captureOpen ? 'none' : 'auto'}
-          accessibilityElementsHidden={captureOpen}
-          importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={selecting ? 'none' : 'box-none'}
+          collapsable={false}
+          animatedProps={captureProps}
+          accessibilityViewIsModal={captureOpen}
           style={[
             {
               position: 'absolute',
               left: 0,
               right: 0,
               bottom: 0,
-              flexDirection: 'row',
-              maxWidth: 720,
-              marginHorizontal: 'auto',
+              overflow: 'hidden',
+              zIndex: 6,
             },
-            captureBarStyle,
+            captureWindowStyle,
+            captureStyle,
           ]}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open full capture screen"
-            disabled={saving}
-            onPress={() => openCapture()}
-            style={{ width: 54, minHeight: 58, alignItems: 'center', justifyContent: 'center' }}
+          <Animated.View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, captureRevealStyle]}
           >
-            <Plus size={22} color={colors.accent} strokeWidth={1.5} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Keep something"
-            accessibilityState={{ disabled: saving, expanded: captureOpen }}
-            disabled={saving}
-            onPress={() => setCaptureOpen(true)}
-            style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: colors.canvas },
+                captureBackdropStyle,
+              ]}
+            />
+            <Animated.View
+              pointerEvents={captureOpen ? 'auto' : 'none'}
+              accessibilityElementsHidden={!captureOpen}
+              importantForAccessibility={captureOpen ? 'auto' : 'no-hide-descendants'}
+              style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, captureEditorStyle]}
+            >
+              {captureOpen && (
+                <AiEditorLight
+                  active={ai.enabled || ['listening', 'starting', 'finishing'].includes(ai.phase)}
+                  working={aiWorking}
+                />
+              )}
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  flexDirection: 'row',
+                  maxWidth: 720,
+                  width: '100%',
+                  alignSelf: 'center',
+                }}
+              >
+                <TextInput
+                  allowFontScaling={false}
+                  ref={quickRef}
+                  accessibilityLabel={
+                    captureOpen && ai.enabled ? 'What should AI make?' : 'Quick add text'
+                  }
+                  placeholder={
+                    captureOpen && ai.enabled ? 'What should I make?' : 'Keep something...'
+                  }
+                  placeholderTextColor={colors.muted}
+                  value={quickText}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  selection={
+                    ai.phase === 'streaming' || ai.phase === 'listening' || ai.phase === 'finishing'
+                      ? { start: quickText.length, end: quickText.length }
+                      : undefined
+                  }
+                  onChangeText={setQuickText}
+                  editable={captureOpen && !saving && !aiWorking}
+                  multiline
+                  textAlignVertical="top"
+                  style={{
+                    display: rendered || generating ? 'none' : 'flex',
+                    flex: 1,
+                    minHeight: 0,
+                    minWidth: 0,
+                    paddingHorizontal: 20,
+                    paddingVertical: quickCode ? 14 : 16,
+                    fontFamily: quickCode ? fonts.mono : undefined,
+                    backgroundColor: 'transparent',
+                    fontSize: quickCode ? 14 : type.body.fontSize,
+                    lineHeight: quickCode ? 23 : type.body.lineHeight,
+                    includeFontPadding: false,
+                    color: colors.ink,
+                  }}
+                />
+                {(rendered || generating) && (
+                  <ScrollView
+                    ref={responseRef}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: 32 }}
+                    onScroll={({
+                      nativeEvent: { contentOffset, contentSize, layoutMeasurement },
+                    }) => {
+                      followResponse.current =
+                        contentOffset.y + layoutMeasurement.height >= contentSize.height - 64;
+                    }}
+                    scrollEventThrottle={100}
+                    onContentSizeChange={() => {
+                      if (ai.phase === 'streaming' && followResponse.current)
+                        responseRef.current?.scrollToEnd({ animated: false });
+                    }}
+                  >
+                    <AiResponseStatus
+                      prompt={
+                        generating && ai.phase === 'thinking'
+                          ? quickText
+                          : ai.generated?.prompt || ''
+                      }
+                      phase={generationPhase}
+                    />
+                    {ai.phase !== 'thinking' && (
+                      <MarkdownContent text={quickText} streaming={ai.phase === 'streaming'} />
+                    )}
+                  </ScrollView>
+                )}
+              </View>
+              <QuickCaptureToolbar
+                ai={ai}
+                hasText={hasText}
+                saving={saving}
+                rendered={rendered}
+                onEdit={handleEdit}
+                onSave={quickSaveText}
+              />
+            </Animated.View>
+          </Animated.View>
+          <Animated.View
+            pointerEvents={captureOpen ? 'none' : 'auto'}
+            accessibilityElementsHidden={captureOpen}
+            importantForAccessibility={captureOpen ? 'no-hide-descendants' : 'auto'}
+            style={[
+              {
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                flexDirection: 'row',
+                maxWidth: 720,
+                marginHorizontal: 'auto',
+              },
+              captureBarStyle,
+            ]}
           >
-            <Text
-              allowFontScaling={false}
-              numberOfLines={1}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open full capture screen"
+              disabled={saving}
+              onPress={() => openCapture()}
+              style={{ width: 54, minHeight: 58, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Plus size={22} color={colors.accent} strokeWidth={1.5} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Keep something"
+              accessibilityState={{ disabled: saving, expanded: captureOpen }}
+              disabled={saving}
+              onPress={() => setCaptureOpen(true)}
+              style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}
+            >
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={{
+                  ...type.body,
+                  includeFontPadding: false,
+                  color: quickText ? colors.ink : colors.muted,
+                }}
+              >
+                {quickText || 'Keep something...'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Paste and save clipboard"
+              accessibilityState={{ disabled: saving, busy: saving }}
+              disabled={saving}
+              onPress={() => void quickSave()}
               style={{
-                ...type.body,
-                includeFontPadding: false,
-                color: quickText ? colors.ink : colors.muted,
+                paddingHorizontal: 18,
+                minHeight: 58,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              {quickText || 'Keep something...'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Paste and save clipboard"
-            accessibilityState={{ disabled: saving, busy: saving }}
-            disabled={saving}
-            onPress={() => void quickSave()}
-            style={{
-              paddingHorizontal: 18,
-              minHeight: 58,
+              {saving ? (
+                <SaveProgress color={colors.accent} />
+              ) : (
+                <Clipboard size={19} color={colors.accent} strokeWidth={1.6} />
+              )}
+            </Pressable>
+          </Animated.View>
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents={selecting ? 'box-none' : 'none'}
+          accessibilityElementsHidden={!selecting}
+          importantForAccessibility={selecting ? 'auto' : 'no-hide-descendants'}
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: selectionBottom,
               alignItems: 'center',
-              justifyContent: 'center',
+              paddingHorizontal: 16,
+              zIndex: 10,
+            },
+            selectionBarStyle,
+          ]}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 6,
+              borderRadius: 32,
+              backgroundColor: 'transparent',
             }}
           >
-            {saving ? (
-              <SaveProgress color={colors.accent} />
-            ) : (
-              <Clipboard size={19} color={colors.accent} strokeWidth={1.6} />
-            )}
-          </Pressable>
-        </Animated.View>
-      </Animated.View>
-
-      <Animated.View
-        pointerEvents={selecting ? 'box-none' : 'none'}
-        accessibilityElementsHidden={!selecting}
-        importantForAccessibility={selecting ? 'auto' : 'no-hide-descendants'}
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: selectionBottom,
-            alignItems: 'center',
-            paddingHorizontal: 16,
-            zIndex: 10,
-          },
-          selectionBarStyle,
-        ]}
-      >
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 520,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            padding: 6,
-            borderRadius: 32,
-            backgroundColor: 'transparent',
-          }}
-        >
-          <IconButton label="Cancel selection" icon={X} onPress={() => setSelecting(false)} />
-          <Text
-            allowFontScaling={false}
-            accessibilityLiveRegion="polite"
-            numberOfLines={1}
-            style={{ ...type.small, color: colors.ink, flex: 1 }}
-          >
-            {selectedIds.length} selected
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Toggle selection of all visible finds"
-            disabled={!items.length}
-            onPress={() =>
-              setSelectedIds((current) =>
-                toggleVisibleSelection(
-                  current,
-                  items.map((item) => item.id),
-                ),
-              )
-            }
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}
-          >
-            <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
-              {items.length && items.every((item) => selectedSet.has(item.id))
-                ? 'Deselect all'
-                : 'Select all'}
+            <IconButton label="Cancel selection" icon={X} onPress={() => setSelecting(false)} />
+            <Text
+              allowFontScaling={false}
+              accessibilityLiveRegion="polite"
+              numberOfLines={1}
+              style={{ ...type.small, color: colors.ink, flex: 1 }}
+            >
+              {selectedIds.length} selected
             </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Delete ${selectedIds.length} selected finds`}
-            accessibilityState={{ disabled: !selectedIds.length }}
-            disabled={!selectedIds.length}
-            onPress={() => setDeleteIds(selectedIds)}
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: selectedIds.length ? colors.danger : colors.soft,
-              opacity: pressed ? 0.75 : 1,
-            })}
-          >
-            <Trash2
-              size={20}
-              color={selectedIds.length ? colors.paper : colors.muted}
-              strokeWidth={1.8}
-            />
-          </Pressable>
-        </View>
-      </Animated.View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Toggle selection of all visible finds"
+              disabled={!items.length}
+              onPress={() =>
+                setSelectedIds((current) =>
+                  toggleVisibleSelection(
+                    current,
+                    items.map((item) => item.id),
+                  ),
+                )
+              }
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}
+            >
+              <Text allowFontScaling={false} style={{ ...type.small, color: colors.muted }}>
+                {items.length && items.every((item) => selectedSet.has(item.id))
+                  ? 'Deselect all'
+                  : 'Select all'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${selectedIds.length} selected finds`}
+              accessibilityState={{ disabled: !selectedIds.length }}
+              disabled={!selectedIds.length}
+              onPress={() => setDeleteIds(selectedIds)}
+              style={({ pressed }) => ({
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selectedIds.length ? colors.danger : colors.soft,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Trash2
+                size={20}
+                color={selectedIds.length ? colors.paper : colors.muted}
+                strokeWidth={1.8}
+              />
+            </Pressable>
+          </View>
+        </Animated.View>
 
-      {deleteIds && (
-        <DeleteSheet
-          open
-          title={`Delete ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}?`}
-          description="These selected finds will be removed from your collection and synced devices."
-          confirmLabel={`Delete ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}`}
-          onDismiss={() => setDeleteIds(null)}
-          onConfirm={async () => {
-            await state.remove(deleteIds, prepareTransition);
-            setSelecting(false);
-            state.setNotice(
-              `Deleted ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}`,
-            );
-          }}
-        />
-      )}
+        {deleteIds && (
+          <DeleteSheet
+            open
+            title={`Delete ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}?`}
+            description="These selected finds will be removed from your collection and synced devices."
+            confirmLabel={`Delete ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}`}
+            onDismiss={() => setDeleteIds(null)}
+            onConfirm={async () => {
+              await state.remove(deleteIds, prepareTransition);
+              setSelecting(false);
+              state.setNotice(
+                `Deleted ${deleteIds.length} ${deleteIds.length === 1 ? 'find' : 'finds'}`,
+              );
+            }}
+          />
+        )}
 
-      {contextItem && context && (
-        <CardContextMenu
-          key={contextItem.id}
-          item={contextItem}
-          anchor={context}
-          ready={contextReady}
-          liftedId={liftedId}
-          onReady={previewReady}
-          blurTarget={targetRef}
-          beforeDelete={prepareTransition}
-          onSelect={(id) => startSelection([id])}
-          onClose={() => {
-            setContext(null);
-            setContextReady(false);
-          }}
-        />
-      )}
-    </BlurTargetView>
+        {contextItem && context && (
+          <CardContextMenu
+            key={contextItem.id}
+            item={contextItem}
+            anchor={context}
+            ready={contextReady}
+            liftedId={liftedId}
+            onReady={previewReady}
+            blurTarget={targetRef}
+            beforeDelete={prepareTransition}
+            onSelect={(id) => startSelection([id])}
+            onClose={() => {
+              setContext(null);
+              setContextReady(false);
+            }}
+          />
+        )}
+      </BlurTargetView>
+      {homeHeader}
+    </View>
   );
 }

@@ -1,0 +1,239 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .search-headline {
+    position: absolute;
+    top: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 58px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    color: var(--ink-light);
+    white-space: nowrap;
+  }
+  .search-bar {
+    position: absolute;
+    left: 50%;
+    top: 290px;
+    transform: translateX(-50%);
+    width: 1120px;
+    height: 110px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 0 32px;
+    border-radius: 24px;
+    background: #18191d;
+    border: 1px solid rgba(240, 238, 230, 0.18);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    z-index: 15;
+  }
+  .search-bar.focused {
+    border-color: var(--accent-bright);
+    box-shadow: 0 30px 80px rgba(72, 92, 138, 0.25);
+  }
+  .search-text {
+    flex: 1;
+    font-size: 38px;
+    color: var(--ink-light-muted);
+    font-family: var(--font-serif);
+    font-style: italic;
+    display: flex;
+    align-items: center;
+  }
+  .search-text.typing {
+    font-family: var(--font-sans);
+    font-style: normal;
+    font-weight: 500;
+    color: var(--ink-light);
+    letter-spacing: -0.025em;
+  }
+  .cursor-bar {
+    display: inline-block;
+    width: 3px;
+    height: 40px;
+    background: var(--accent-bright);
+    margin-left: 3px;
+  }
+  .match-stat {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    color: #93b0f5;
+    background: rgba(72, 92, 138, 0.22);
+    padding: 8px 16px;
+    border-radius: 999px;
+  }
+  .results-row {
+    position: absolute;
+    top: 460px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1120px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .res-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 30px;
+    border-radius: 20px;
+    background: #17181c;
+    border: 1px solid rgba(240, 238, 230, 0.12);
+    will-change: transform, opacity;
+  }
+  .res-item.match {
+    border-color: rgba(103, 128, 186, 0.45);
+    background: #1b1d24;
+  }
+  .res-type {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: #93b0f5;
+    width: 110px;
+    flex-shrink: 0;
+  }
+  .res-title {
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--ink-light);
+    letter-spacing: -0.02em;
+  }
+  .res-sub {
+    font-size: 16px;
+    color: var(--ink-light-muted);
+    margin-top: 4px;
+  }
+  .hl {
+    background: rgba(103, 128, 186, 0.35);
+    color: #fff;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+</style>
+</head>
+<body>
+<div class="stage stage-dark">
+  <div class="pixel-grid-bg"></div>
+  <div class="vignette-dark"></div>
+
+  <div class="search-headline" id="hl">Find anything you saved in <span class="serif-italic" style="color:#9eb5ea;">milliseconds.</span></div>
+
+  <div class="search-bar" id="sbar">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9e9d96" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <div class="search-text" id="stext">Search your saves…</div>
+    <div class="match-stat" id="mstat" style="opacity:0;">3 matches · 4ms</div>
+    <span class="kbd-cap" id="slashKey">/</span>
+  </div>
+
+  <div class="results-row">
+    <div class="res-item match" id="r0">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <span class="res-type">CODE · TS</span>
+        <div>
+          <div class="res-title">Tactile <span class="hl">Spring</span> Preset — stiffness: 280, damping: 24</div>
+          <div class="res-sub">Folder: Design Systems · #animation #dev</div>
+        </div>
+      </div>
+      <span class="mono" style="color:#9e9d96;font-size:15px;">↗ Open</span>
+    </div>
+
+    <div class="res-item match" id="r1">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <span class="res-type">LINK</span>
+        <div>
+          <div class="res-title">withanimation.app — Interactive <span class="hl">Spring</span> Physics</div>
+          <div class="res-sub">Saved from Chrome · Pinned</div>
+        </div>
+      </div>
+      <span class="mono" style="color:#9e9d96;font-size:15px;">↗ Open</span>
+    </div>
+
+    <div class="res-item match" id="r2">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <span class="res-type">NOTE · MD</span>
+        <div>
+          <div class="res-title">Motion guidelines — <span class="hl">spring</span> curves over linear easing</div>
+          <div class="res-sub">Folder: Interface Polish · Local-first</div>
+        </div>
+      </div>
+      <span class="mono" style="color:#9e9d96;font-size:15px;">↗ Open</span>
+    </div>
+
+    <div class="res-item" id="r3">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <span class="res-type" style="color:#7c7d85;">POST · IG</span>
+        <div>
+          <div class="res-title" style="color:#7c7d85;">Minimal workspace desk setup inspiration</div>
+          <div class="res-sub">Unrelated item — filtered out</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { clamp, lerp, spring, segment, typeSlice } from './shared.js';
+
+const hl = document.getElementById('hl');
+const sbar = document.getElementById('sbar');
+const stext = document.getElementById('stext');
+const slashKey = document.getElementById('slashKey');
+const mstat = document.getElementById('mstat');
+const rows = ['r0', 'r1', 'r2', 'r3'].map(id => document.getElementById(id));
+
+const QUERY = 'spring';
+
+window.film = {
+  duration: 2.143,
+  frame(t) {
+    const inS = spring(t, 20, 0.74);
+    hl.style.opacity = clamp(t / 0.14);
+    hl.style.transform = `translate(-50%, ${lerp(20, 0, inS).toFixed(1)}px)`;
+
+    // Press / at 0.24s
+    const slashPressed = t >= 0.24 && t <= 0.48;
+    slashKey.classList.toggle('pressed', slashPressed);
+    sbar.classList.toggle('focused', t >= 0.28);
+
+    // Type "spring" 0.40s -> 0.88s
+    if (t < 0.40) {
+      stext.classList.remove('typing');
+      stext.innerHTML = 'Search your saves…';
+    } else {
+      stext.classList.add('typing');
+      const typed = typeSlice(QUERY, segment(t, 0.40, 0.45));
+      const blink = Math.floor(t * 4) % 2 === 0 ? 1 : 0.25;
+      stext.innerHTML = `${typed}<span class="cursor-bar" style="opacity:${blink};"></span>`;
+    }
+
+    // Match stat pops at 0.90s
+    const statS = spring(t - 0.90, 22, 0.7);
+    mstat.style.opacity = clamp((t - 0.90) / 0.1);
+    mstat.style.transform = `scale(${lerp(0.8, 1, statS).toFixed(4)})`;
+
+    // Rows: before 0.88s all visible lightly; after 0.88s matches pop up and r3 fades out
+    const filterProg = clamp((t - 0.88) / 0.24);
+    rows.forEach((el, i) => {
+      if (i < 3) {
+        const d = i * 0.06;
+        const s = spring(t - (0.88 + d), 22, 0.72);
+        const baseY = lerp(24, 0, spring(t - i * 0.05, 18, 0.75));
+        el.style.opacity = lerp(0.55, 1, clamp((t - 0.88) / 0.15)) * clamp(t / 0.15);
+        el.style.transform = `translateY(${(baseY - 6 * s * filterProg).toFixed(1)}px) scale(${lerp(0.985, 1, s).toFixed(4)})`;
+      } else {
+        el.style.opacity = (clamp(t / 0.15) * (1 - filterProg)).toFixed(3);
+        el.style.transform = `translateY(${lerp(0, 22, filterProg).toFixed(1)}px) scale(${lerp(1, 0.95, filterProg).toFixed(4)})`;
+      }
+    });
+  }
+};
+</script>
+</body>
+</html>
