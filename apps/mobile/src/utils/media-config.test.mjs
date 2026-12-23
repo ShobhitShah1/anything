@@ -23,8 +23,18 @@ test('experimental shared image transitions stay disabled', () => {
   assert.notEqual(pkg.reanimated?.staticFeatureFlags?.ENABLE_SHARED_ELEMENT_TRANSITIONS, true);
 });
 
-test('release builds shrink unused code and resources through Expo configuration', () => {
-  const plugin = config.plugins.find(
+function configForEnv(env = {}) {
+  const source = ts.transpileModule(
+    readFileSync(new URL('../../app.config.ts', import.meta.url), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  const exports = {};
+  runInNewContext(source, { exports, process: { env } });
+  return exports.default;
+}
+
+test('production release builds shrink unused code and resources through Expo configuration', () => {
+  const plugin = configForEnv().plugins.find(
     (entry) => Array.isArray(entry) && entry[0] === 'expo-build-properties',
   );
 
@@ -36,17 +46,8 @@ test('release builds shrink unused code and resources through Expo configuration
 });
 
 test('compact APK packaging is opt-in and does not restrict production device support', () => {
-  const source = ts.transpileModule(
-    readFileSync(new URL('../../app.config.ts', import.meta.url), 'utf8'),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
-  ).outputText;
-
   for (const profile of ['production', 'store-test', 'development', 'preview', 'preview-arm64']) {
-    const exports = {};
-
-    runInNewContext(source, { exports, process: { env: { EAS_BUILD_PROFILE: profile } } });
-
-    const plugin = exports.default.plugins.find(
+    const plugin = configForEnv({ EAS_BUILD_PROFILE: profile }).plugins.find(
       (entry) => Array.isArray(entry) && entry[0] === 'expo-build-properties',
     );
     const android = plugin[1].android;
@@ -124,4 +125,25 @@ test('live dictation config includes microphone and speech recognition permissio
   assert.ok(plugin);
   assert.ok(plugin[1].microphonePermission);
   assert.ok(plugin[1].speechRecognitionPermission);
+});
+
+test('standalone test APK is isolated from production and uses ARM64 without shrinking', () => {
+  const production = configForEnv();
+  const preview = configForEnv({ ANYTHING_TEST_APK: '1' });
+  const properties = preview.plugins.find(
+    (entry) => Array.isArray(entry) && entry[0] === 'expo-build-properties',
+  )[1].android;
+
+  assert.equal(production.android.package, 'app.anything.mobile');
+  assert.equal(production.updates.enabled, true);
+  assert.ok(production.plugins.includes('./plugins/with-signing.cjs'));
+  assert.equal(preview.android.package, 'app.anything.mobile.test');
+  assert.equal(preview.name, 'Anything Test');
+  assert.equal(preview.updates.enabled, false);
+  assert.equal(preview.extra.admobAndroidEnabled, false);
+  assert.ok(!preview.plugins.includes('./plugins/with-signing.cjs'));
+  assert.deepEqual(Array.from(properties.buildArchs), ['arm64-v8a']);
+  assert.equal(properties.useLegacyPackaging, true);
+  assert.equal(properties.enableMinifyInReleaseBuilds, false);
+  assert.equal(properties.enableShrinkResourcesInReleaseBuilds, false);
 });
