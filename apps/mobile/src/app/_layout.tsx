@@ -289,7 +289,7 @@ function Routes() {
             gestureDirection: 'vertical',
           }}
         />
-        <Stack.Screen name="item/[id]" options={{ title: 'Your find' }} />
+        <Stack.Screen name="item/[id]" options={{ title: 'Your find', animation: 'fade' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen
           name="subscription"

@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   slug: 'anything',
   scheme: 'anything',
-  version: '0.0.40',
+  version: '0.0.41',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'app.anything.mobile',
-    versionCode: 40,
+    versionCode: 41,
     softwareKeyboardLayoutMode: 'resize',
     adaptiveIcon: {
       foregroundImage: './assets/icon-foreground.png',
@@ -62,6 +62,7 @@ const config: ExpoConfig = {
       },
     ],
     './plugins/with-cmake.cjs',
+    './plugins/with-windows-hermes-compiler.cjs',
     './plugins/with-android-res-configs.cjs',
     './plugins/with-firebase-analytics.cjs',
     './plugins/with-fingerprint-fix.cjs',

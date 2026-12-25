@@ -4,7 +4,7 @@ import Image, { type Priority } from 'react-native-fast-image';
 import Animated, { Easing, SharedTransition } from 'react-native-reanimated';
 import { Image as NativeImage, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useCollectionTransition } from './collection-motion';
-import { containedMedia } from '../utils/motion-geometry';
+import { fittedMedia } from '../utils/motion-geometry';
 import { imageRatio } from '../utils/image-ratio';
 import { useCollection } from '../state/collection';
 
@@ -67,11 +67,9 @@ export function AdaptiveImage({
   const mediaWidth = width ?? box.width;
   const mediaHeight =
     width === undefined ? box.height : thumbnail ? thumbnailHeight : width / aspectRatio;
+  // Animate the full photo at its natural ratio. Reanimated carries the thumbnail's clip with it.
   const rect = useMemo(
-    () =>
-      objectFit === 'cover'
-        ? { x: 0, y: 0, width: mediaWidth, height: mediaHeight }
-        : containedMedia(mediaWidth, mediaHeight, aspectRatio),
+    () => fittedMedia(mediaWidth, mediaHeight, aspectRatio, objectFit),
     [objectFit, mediaWidth, mediaHeight, aspectRatio],
   );
   const layout = useCollectionTransition('media');
@@ -103,7 +101,9 @@ export function AdaptiveImage({
           : undefined
       }
       style={[
-        thumbnail ? { width: '100%', height: '100%' } : { width: '100%', aspectRatio },
+        thumbnail
+          ? { width: '100%', height: '100%', overflow: 'hidden' }
+          : { width: '100%', aspectRatio },
         style,
       ]}
     >
@@ -125,7 +125,7 @@ export function AdaptiveImage({
         sharedTransitionStyle={sharedTransitionTag ? photoTransition : undefined}
         source={source}
         recyclingKey={uri}
-        objectFit={objectFit}
+        objectFit="contain"
         transition={0}
         onError={() => {
           setStatus((current) => ({
@@ -149,8 +149,7 @@ export function AdaptiveImage({
             if (ratios.size >= 256) ratios.delete(ratios.keys().next().value!);
             ratios.set(uri, measured);
           }
-          // A fixed cover thumbnail has the same frame at every source aspect ratio.
-          if (!(thumbnail && objectFit === 'cover') && aspectRatio !== measured) {
+          if (aspectRatio !== measured) {
             setLoaded({ uri, ratio: measured });
           }
         }}

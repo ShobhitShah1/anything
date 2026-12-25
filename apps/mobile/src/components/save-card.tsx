@@ -576,26 +576,31 @@ export const SaveCard = memo(function SaveCard({
                   >
                     {listImageColumns.map((column, columnIndex) => (
                       <View key={columnIndex} style={{ flex: 1, gap: 2 }}>
-                        {column.map(({ uri }, imageIndex) => {
+                        {column.map(({ uri, ratio }, imageIndex) => {
                           const isLeadPhoto = columnIndex === 0 && imageIndex === 0;
-                          const ThumbnailImage =
-                            isLeadPhoto && sharedTag ? AnimatedFastImage : Image;
 
                           return (
                             <View
                               key={`${uri.slice(-24)}-${imageIndex}`}
                               style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
                             >
-                              <ThumbnailImage
-                                sharedTransitionTag={isLeadPhoto ? sharedTag : undefined}
-                                sharedTransitionStyle={
-                                  isLeadPhoto && sharedTag ? photoTransition : undefined
-                                }
-                                source={{ uri }}
-                                objectFit="cover"
-                                transition={0}
-                                style={{ width: '100%', height: '100%' }}
-                              />
+                              {isLeadPhoto && sharedTag ? (
+                                <AdaptiveImage
+                                  uri={uri}
+                                  ratio={ratio}
+                                  thumbnail
+                                  objectFit="cover"
+                                  animateLayout={false}
+                                  sharedTransitionTag={sharedTag}
+                                />
+                              ) : (
+                                <Image
+                                  source={{ uri }}
+                                  objectFit="cover"
+                                  transition={0}
+                                  style={{ width: '100%', height: '100%' }}
+                                />
+                              )}
                               {gallery.length > 4 && columnIndex === 1 && imageIndex === 1 && (
                                 <View
                                   style={{
