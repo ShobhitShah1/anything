@@ -2,7 +2,7 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ItemType, Folder } from '../types';
 import { sound } from '../utils/sound';
-import { FolderDropdown } from './FolderDropdown';
+import { FolderBar } from './FolderBar';
 
 export type FilterCategory = 'all' | 'pinned' | ItemType;
 export type SortOption = 'newest' | 'oldest' | 'title';
@@ -20,7 +20,6 @@ interface FilterBarProps {
   selectedFilter: FilterCategory;
   onFilterChange: (cat: FilterCategory) => void;
   itemCounts: Record<string, number>;
-  isDark?: boolean;
   selecting?: boolean;
   onToggleSelecting?: () => void;
 }
@@ -37,7 +36,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   selectedFilter,
   onFilterChange,
   itemCounts,
-  isDark = false,
   selecting = false,
   onToggleSelecting,
 }) => {
@@ -63,18 +61,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       aria-label="Collection controls"
       className="collection-controls collection-toolbar w-full"
     >
-      <div className="collection-folder relative z-20">
-        <FolderDropdown
-          folders={folders}
-          selectedFolderId={selectedFolderId}
-          onSelectFolder={onSelectFolder}
-          onCreateFolder={onCreateFolder}
-          isDark={isDark}
-          emptyLabel="All folders"
-          folderCounts={folderCounts}
-          totalCount={totalCount}
-        />
-      </div>
+      <FolderBar
+        folders={folders}
+        selectedFolderId={selectedFolderId}
+        onSelectFolder={onSelectFolder}
+        onCreateFolder={onCreateFolder}
+        folderCounts={folderCounts}
+        totalCount={totalCount}
+      />
       <div
         className="collection-types"
         role="group"

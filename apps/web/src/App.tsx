@@ -972,7 +972,6 @@ export function App() {
             folderCounts={folderCounts}
             sortOption={sortOption}
             onSortChange={setSortOption}
-            isDark={isDark}
             selecting={selecting}
             onToggleSelecting={handleToggleSelecting}
           />
