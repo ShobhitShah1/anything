@@ -14,7 +14,12 @@ test('the image cache never intercepts metadata API requests or removes unrelate
       clients: { claim() {} },
     },
     caches: {
-      keys: async () => ['anything-image-cache-v1', 'anything-image-cache-v2', 'another-app-cache'],
+      keys: async () => [
+        'anything-image-cache-v1',
+        'anything-image-cache-v2',
+        'anything-image-cache-v3',
+        'another-app-cache',
+      ],
       delete: async (key) => deleted.push(key),
     },
   };
@@ -38,5 +43,5 @@ test('the image cache never intercepts metadata API requests or removes unrelate
     },
   });
   await activation;
-  assert.deepEqual(deleted, ['anything-image-cache-v1']);
+  assert.deepEqual(deleted, ['anything-image-cache-v1', 'anything-image-cache-v2']);
 });
