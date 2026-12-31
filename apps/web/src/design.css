@@ -578,6 +578,40 @@ textarea {
 .folder-home-setting input:checked::before {
   transform: translateX(14px);
 }
+.collection-folder-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  max-width: 25rem;
+}
+.collection-folder-form input,
+.collection-folder-form button {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+.collection-folder-form input {
+  flex: 1;
+  min-width: 0;
+}
+.collection-folder-form button {
+  flex-shrink: 0;
+  cursor: pointer;
+  background: var(--ink);
+  color: var(--paper);
+}
+.collection-folder-form button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.collection-folder-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .folder-menu {
   position: fixed;
   inset: auto;
