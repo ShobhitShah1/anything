@@ -61,6 +61,7 @@ export function isCloudEntry(value: unknown): value is CloudEntry {
     const folder = entry.data as Folder;
     return (
       typeof folder.name === 'string' &&
+      (folder.showOnHome === undefined || typeof folder.showOnHome === 'boolean') &&
       (folder.parentId === undefined ||
         (typeof folder.parentId === 'string' &&
           folder.parentId.length > 0 &&

@@ -29,7 +29,7 @@ import { FolderDropdown } from './components/FolderDropdown';
 import { useCloudAccount } from './hooks/useCloudAccount';
 import { readClipboardSafely, autoDetectClipboardContent } from './utils/clipboard';
 import { createQuickCaptures } from './utils/quickCapture';
-import { ClipboardCheck, AlertCircle, Pin, Trash2, X, CheckSquare } from 'lucide-react';
+import { ClipboardCheck, AlertCircle, Pin, Trash2, X, CheckSquare, Search } from 'lucide-react';
 
 function readInitialThemeMode(): ThemeMode {
   try {
@@ -55,7 +55,24 @@ export function App() {
   }, []);
   const [folders, setFolders] = useState<Folder[]>(() => loadFolders());
   const account = useCloudAccount(items, folders, setItems, setFolders);
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [folderFilterId, setSelectedFolderId] = useState<string | null>(null);
+  const homeFolderCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      if (!item.folderId) continue;
+      counts[item.folderId] = (counts[item.folderId] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
+
+  const homeFolders = useMemo(
+    () => folders.filter((folder) => folder.showOnHome === true)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [folders],
+  );
+  const selectedFolderId = homeFolders.some((folder) => folder.id === folderFilterId)
+    ? folderFilterId
+    : null;
   const [activeFolderViewId, setActiveFolderViewId] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('masonry');
@@ -86,6 +103,16 @@ export function App() {
   const previewWorkers = useRef(0);
 
   const [isAppsOpen, setIsAppsOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isSearchOpen) return;
+    const frame = requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isSearchOpen]);
 
   // Multi-select state
   const [selecting, setSelecting] = useState(false);
@@ -243,7 +270,9 @@ export function App() {
       }
 
       if (e.key === 'Escape') {
+        if (document.querySelector(':popover-open')) return;
         if (lightbox.isOpen) setLightbox((previous) => ({ ...previous, isOpen: false }));
+        else if (isSearchOpen) setIsSearchOpen(false);
         else if (isAppsOpen) setIsAppsOpen(false);
         else if (isWholeViewOpen) setIsWholeViewOpen(false);
         else if (isDetailOpen) setIsDetailOpen(false);
@@ -272,8 +301,9 @@ export function App() {
 
         if (e.key === '/') {
           e.preventDefault();
+          e.stopPropagation();
           sound.click();
-          document.getElementById('collection-search')?.focus();
+          setIsSearchOpen(true);
           return;
         }
       }
@@ -285,6 +315,7 @@ export function App() {
     isDetailOpen,
     isWholeViewOpen,
     lightbox.isOpen,
+    isSearchOpen,
     isAppsOpen,
     selecting,
     handleOpenCapture,
@@ -650,6 +681,13 @@ export function App() {
     );
   };
 
+  const handleFolderHomeVisibility = (folderId: string, showOnHome: boolean) => {
+    setFolders((prev) =>
+      prev.map((folder) => (folder.id === folderId ? { ...folder, showOnHome } : folder)),
+    );
+    if (!showOnHome && folderFilterId === folderId) setSelectedFolderId(null);
+  };
+
   const handleDeleteFolder = (folderId: string) => {
     const target = folders.find((f) => f.id === folderId);
     const nextParentId = target?.parentId;
@@ -670,16 +708,6 @@ export function App() {
       message: `Moved ${itemIds.length} ${itemIds.length === 1 ? 'find' : 'finds'} to folder`,
     });
   };
-
-  const folderCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    items.forEach((item) => {
-      if (item.folderId) {
-        counts[item.folderId] = (counts[item.folderId] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [items]);
 
   const itemCounts = useMemo(() => {
     const scopedItems = items.filter(
@@ -723,6 +751,16 @@ export function App() {
 
   const isDefaultOverview =
     selectedFilter === 'all' && !searchQuery.trim() && !selectedTag && selectedFolderId === null;
+  const canResetCollection = !isDefaultOverview || searchQuery !== '' || sortOption !== 'newest';
+
+  const resetCollection = () => {
+    setSearchQuery('');
+    setSelectedFilter('all');
+    setSelectedFolderId(null);
+    setSelectedTag(null);
+    setSortOption('newest');
+  };
+
   const pinnedItems = useMemo(() => filteredItems.filter((i) => i.isPinned), [filteredItems]);
   const unpinnedItems = useMemo(() => filteredItems.filter((i) => !i.isPinned), [filteredItems]);
 
@@ -797,15 +835,19 @@ export function App() {
     });
   };
 
+  const hasNoMatches = items.length > 0 && filteredItems.length === 0;
+  const fillCollection = viewMode === 'folders' || hasNoMatches;
+  const centerNoMatches = viewMode !== 'folders' && hasNoMatches;
+
   const anyModalOpen =
-    isCaptureOpen || isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen;
+    isCaptureOpen || isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen || isSearchOpen;
 
   return (
     <div id="top" className="anything-app min-h-screen flex flex-col">
       <div
         inert={anyModalOpen}
         aria-hidden={anyModalOpen}
-        className={`collection-surface ${isCaptureOpen ? 'capture-active' : ''}`}
+        className={`collection-surface ${isCaptureOpen ? 'capture-active' : ''}${fillCollection ? ' collection-surface-fill' : ''}${centerNoMatches ? ' collection-surface-center' : ''}`}
       >
         <Header
           account={account}
@@ -820,13 +862,11 @@ export function App() {
           }}
           onImportItems={handleImportItems}
           onDeleteAll={handleDeleteAll}
-          isDark={isDark}
           themeMode={themeMode}
           onThemeModeChange={setThemeMode}
           onReadClipboard={() => void handleDirectPaste()}
           autoClipboard={autoClipboard}
           onToggleAutoClipboard={handleToggleAutoClipboard}
-          onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
           searchQuery={searchQuery}
           searchPlaceholder={
             viewMode === 'folders'
@@ -836,6 +876,26 @@ export function App() {
               : 'Search your saves…'
           }
           onSearchChange={setSearchQuery}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          collectionControls={items.length > 0 && viewMode !== 'folders' ? (
+            <FilterBar
+              folders={homeFolders}
+              folderCounts={homeFolderCounts}
+              totalCount={items.length}
+              selectedFolderId={selectedFolderId}
+              onSelectFolder={setSelectedFolderId}
+              selectedFilter={selectedFilter}
+              onFilterChange={setSelectedFilter}
+              itemCounts={itemCounts}
+              sortOption={sortOption}
+              onSortChange={setSortOption}
+              onReset={canResetCollection ? resetCollection : undefined}
+              selecting={selecting}
+              onToggleSelecting={handleToggleSelecting}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+          ) : undefined}
           selectedFilter={selectedFilter}
           onNavigate={(filter) => {
             setSelectedFilter(filter);
@@ -958,31 +1018,11 @@ export function App() {
           )}
         </AnimatePresence>
 
-        {/* Unified Monochrome Filter & Folder Toolbar */}
-        {items.length > 0 && viewMode !== 'folders' && (
-          <FilterBar
-            folders={folders}
-            selectedFolderId={selectedFolderId}
-            onSelectFolder={setSelectedFolderId}
-            onCreateFolder={handleCreateFolder}
-            totalCount={items.length}
-            selectedFilter={selectedFilter}
-            onFilterChange={setSelectedFilter}
-            itemCounts={itemCounts}
-            folderCounts={folderCounts}
-            sortOption={sortOption}
-            onSortChange={setSortOption}
-            isDark={isDark}
-            selecting={selecting}
-            onToggleSelecting={handleToggleSelecting}
-          />
-        )}
-
         {/* Main Content Area */}
         <main
-          className={`flex-1 w-full collection-main ${items.length === 0 ? 'welcome-main' : ''}`}
+          className={`flex-1 w-full collection-main ${items.length === 0 && viewMode !== 'folders' ? 'welcome-main' : ''}${fillCollection ? ' collection-main-fill' : ''}`}
         >
-          {items.length === 0 ? (
+          {items.length === 0 && viewMode !== 'folders' ? (
             <CreativeEmptyView account={account} />
           ) : viewMode === 'folders' ? (
             <FoldersView
@@ -997,6 +1037,7 @@ export function App() {
               }}
               onCreateFolder={handleCreateFolder}
               onRenameFolder={handleRenameFolder}
+              onHomeVisibilityChange={handleFolderHomeVisibility}
               onDeleteFolder={handleDeleteFolder}
               onAssignItemsToFolder={handleAssignItemsToFolder}
               onOpenNewInFolder={(folderId) => handleOpenCapture('note', folderId)}
@@ -1007,46 +1048,30 @@ export function App() {
               onOpenDetail={handleOpenDetail}
               isDark={isDark}
             />
+          ) : hasNoMatches ? (
+            <div className="collection-no-results">
+              <h2>No matching saves</h2>
+              <button type="button" onClick={resetCollection}>
+                Reset filters
+              </button>
+            </div>
           ) : (
             <>
               {viewMode === 'masonry' && (
-                <>
-                  {gridItems.length === 0 ? (
-                    <div className="collection-no-results">
-                      <span className="empty-orbit" aria-hidden="true">
-                        ✳
-                      </span>
-                      <h2>Nothing here. Yet.</h2>
-                      <p>Try a different thought, or give this space something to remember.</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setSelectedFilter('all');
-                          setSelectedFolderId(null);
-                          setSelectedTag(null);
-                        }}
-                      >
-                        Show everything
-                      </button>
-                    </div>
-                  ) : (
-                    <MasonryGrid
-                      activeId={detailItem?.id ?? wholeViewItem?.id ?? lightbox.sourceId ?? null}
-                      items={gridItems}
-                      folders={folders}
-                      onTogglePin={handleTogglePin}
-                      onDelete={handleDeleteItem}
-                      onUpdateItem={handleUpdateItem}
-                      onOpenImage={(url, title, sourceId) => handleOpenImage(url, title, sourceId)}
-                      onOpenDetail={handleOpenDetail}
-                      isDark={isDark}
-                      selecting={selecting}
-                      selectedIds={selectedIds}
-                      onToggleSelect={toggleSelectId}
-                    />
-                  )}
-                </>
+                <MasonryGrid
+                  activeId={detailItem?.id ?? wholeViewItem?.id ?? lightbox.sourceId ?? null}
+                  items={gridItems}
+                  folders={folders}
+                  onTogglePin={handleTogglePin}
+                  onDelete={handleDeleteItem}
+                  onUpdateItem={handleUpdateItem}
+                  onOpenImage={(url, title, sourceId) => handleOpenImage(url, title, sourceId)}
+                  onOpenDetail={handleOpenDetail}
+                  isDark={isDark}
+                  selecting={selecting}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelectId}
+                />
               )}
 
               {viewMode === 'list' && (
@@ -1152,7 +1177,7 @@ export function App() {
           </section>
         ) : (
           <FloatingCaptureBar
-            hidden={isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen}
+            hidden={isDetailOpen || isWholeViewOpen || lightbox.isOpen || isAppsOpen || isSearchOpen}
             onOpenCapture={() =>
               handleOpenCapture(
                 'note',
@@ -1165,6 +1190,81 @@ export function App() {
           />
         )}
       </div>
+
+      {/* Shortcut Search Palette */}
+      <AnimatePresence>
+        {isSearchOpen && (
+          <motion.div
+            className="search-palette-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            onClick={() => setIsSearchOpen(false)}
+          >
+            <motion.form
+              className="search-palette"
+              role="dialog"
+              aria-modal="true"
+              aria-label={
+                viewMode === 'folders'
+                  ? activeFolderViewId
+                    ? 'Search this folder'
+                    : 'Search folders'
+                  : 'Search your saves'
+              }
+              initial={{ opacity: 0, y: -10, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.985 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+              onClick={(event) => event.stopPropagation()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setIsSearchOpen(false);
+              }}
+            >
+              <div className="search-palette-row">
+                <Search className="search-palette-icon" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  id="collection-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setIsSearchOpen(false);
+                    }
+                  }}
+                  placeholder={
+                    viewMode === 'folders'
+                      ? activeFolderViewId
+                        ? 'Search this folder…'
+                        : 'Search folders…'
+                      : 'Search your saves…'
+                  }
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery('')}
+                    className="search-palette-clear"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+                <kbd aria-hidden="true">Esc</kbd>
+              </div>
+              <div className="search-palette-hint">
+                <span>Type to filter live</span>
+                <span>Enter to keep · Esc to close</span>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Direct capture / edit screen */}
       <AnimatePresence>

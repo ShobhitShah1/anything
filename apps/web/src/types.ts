@@ -14,6 +14,7 @@ export interface Folder {
   id: string;
   name: string;
   parentId?: string;
+  showOnHome?: boolean;
   icon?: string;
   color?: string;
   createdAt: number;

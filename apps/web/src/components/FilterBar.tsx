@@ -1,50 +1,50 @@
-import React from 'react';
-import { ChevronDown } from 'lucide-react';
-import { ItemType, Folder } from '../types';
+import React, { useId } from 'react';
+import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
+import { ItemType, Folder, ViewMode } from '../types';
 import { sound } from '../utils/sound';
-import { FolderDropdown } from './FolderDropdown';
 
 export type FilterCategory = 'all' | 'pinned' | ItemType;
 export type SortOption = 'newest' | 'oldest' | 'title';
 
 interface FilterBarProps {
   folders: Folder[];
+  folderCounts?: Record<string, number>;
+  totalCount?: number;
   selectedFolderId: string | null;
   onSelectFolder: (folderId: string | null) => void;
-  onCreateFolder?: (name: string) => Folder;
-  totalCount: number;
-  folderCounts: Record<string, number>;
   sortOption: SortOption;
   onSortChange: (sort: SortOption) => void;
+  onReset?: () => void;
 
   selectedFilter: FilterCategory;
   onFilterChange: (cat: FilterCategory) => void;
   itemCounts: Record<string, number>;
-  isDark?: boolean;
-  selecting?: boolean;
-  onToggleSelecting?: () => void;
+  selecting: boolean;
+  onToggleSelecting: () => void;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({
   folders,
+  folderCounts = {},
+  totalCount,
   selectedFolderId,
   onSelectFolder,
-  onCreateFolder,
-  totalCount,
-  folderCounts,
   sortOption,
   onSortChange,
+  onReset,
   selectedFilter,
   onFilterChange,
   itemCounts,
-  isDark = false,
-  selecting = false,
+  selecting,
   onToggleSelecting,
+  viewMode,
+  onViewModeChange,
 }) => {
-  if (totalCount === 0 && folders.length === 0) return null;
-
+  const optionsId = useId();
   const categories: { id: FilterCategory; label: string }[] = [
-    { id: 'all', label: 'Everything' },
+    { id: 'all', label: 'All types' },
     { id: 'pinned', label: 'Pinned' },
     { id: 'markdown', label: 'Markdown' },
     { id: 'note', label: 'Notes' },
@@ -59,80 +59,125 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   ];
 
   return (
-    <section
-      aria-label="Collection controls"
-      className="collection-controls collection-toolbar w-full"
-    >
-      <div className="collection-folder relative z-20">
-        <FolderDropdown
-          folders={folders}
-          selectedFolderId={selectedFolderId}
-          onSelectFolder={onSelectFolder}
-          onCreateFolder={onCreateFolder}
-          isDark={isDark}
-          emptyLabel="All folders"
-          folderCounts={folderCounts}
-          totalCount={totalCount}
-        />
-      </div>
-      <div
-        className="collection-types"
-        role="group"
-        aria-label="Filter by type"
-      >
-        {categories.map((cat) => {
-          const count = itemCounts[cat.id] ?? 0;
-          const isActive = selectedFilter === cat.id;
-
-          if (count === 0 && cat.id !== 'all' && !isActive) return null;
-
+    <div className={`collection-controls${folders.length ? ' has-folders' : ''}`}>
+      <div className="collection-folders" role="group" aria-label="Filter by folder">
+        {[{ id: null, name: 'All' }, ...folders].map(({ id, name }) => {
+          const count = id === null ? totalCount : (folderCounts[id] ?? 0);
           return (
             <button
-              key={cat.id}
+              key={id ?? 'all'}
               type="button"
-              aria-pressed={isActive}
+              aria-pressed={selectedFolderId === id}
+              title={name}
               onClick={() => {
                 sound.click();
-                onFilterChange(cat.id);
+                onSelectFolder(id);
               }}
-              className="mind-filter"
             >
-              <span>{cat.label}</span>
-              <span className="mind-filter-count tabular-nums">{count}</span>
+              <span className="collection-folder-label">{name}</span>
+              {typeof count === 'number' && (
+                <span className="collection-folder-count">{count}</span>
+              )}
             </button>
           );
         })}
       </div>
-      <div className="collection-actions">
-        {onToggleSelecting && (
-          <button
-            type="button"
-            aria-pressed={selecting}
-            aria-label={selecting ? 'Cancel selection' : 'Select multiple saves'}
-            title={selecting ? 'Cancel selection' : 'Select multiple'}
-            onClick={() => {
-              sound.click();
-              onToggleSelecting();
-            }}
-            className="collection-select"
-          >
-            {selecting ? 'Done' : 'Select'}
-          </button>
-        )}
-        <div className="collection-sort-control">
+      <button
+        type="button"
+        popoverTarget={optionsId}
+        aria-haspopup="dialog"
+        aria-label="Collection options"
+        title="Collection options"
+        className="collection-options-trigger"
+        data-active={selectedFilter !== 'all' || sortOption !== 'newest' || selecting}
+      >
+        <SlidersHorizontal aria-hidden="true" />
+      </button>
+      <div
+        id={optionsId}
+        popover="auto"
+        role="dialog"
+        aria-label="Collection options"
+        className="collection-options anchored-dropdown"
+      >
+        <label className="collection-option-row">
+          Type
           <select
+            className="web-select"
+            aria-label="Filter by type"
+            value={selectedFilter}
+            onChange={(event) => {
+              sound.click();
+              onFilterChange(event.target.value as FilterCategory);
+            }}
+          >
+            {categories.map(({ id, label }) => {
+              const count = itemCounts[id] ?? 0;
+              if (id !== 'all' && count === 0 && id !== selectedFilter) return null;
+              return <option key={id} value={id}>{label}</option>;
+            })}
+          </select>
+        </label>
+        <label className="collection-option-row">
+          Sort
+          <select
+            className="web-select"
             aria-label="Sort saves"
             value={sortOption}
             onChange={(event) => onSortChange(event.target.value as SortOption)}
-            className="collection-sort"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="title">Title A–Z</option>
           </select>
-          <ChevronDown aria-hidden="true" className="collection-sort-chevron" />
+        </label>
+        <div className="collection-option-row">
+          <span>Layout</span>
+          <div className="mind-view-toggle" role="group" aria-label="View layout">
+            {([
+              ['masonry', 'Grid', LayoutGrid],
+              ['list', 'List', List],
+            ] as const).map(([mode, label, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-label={label}
+                aria-pressed={viewMode === mode}
+                title={label}
+                onClick={() => onViewModeChange(mode)}
+              >
+                <Icon aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="collection-option-actions">
+          <button
+            type="button"
+            popoverTarget={optionsId}
+            popoverTargetAction="hide"
+            aria-pressed={selecting}
+            onClick={() => {
+              sound.click();
+              onToggleSelecting();
+            }}
+          >
+            {selecting ? 'Finish selection' : 'Select saves'}
+          </button>
+          {onReset && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+                sound.click();
+                onReset();
+              }}
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
-    </section>
+    </div>
   );
 };

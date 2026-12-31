@@ -2,14 +2,10 @@ import React, { useId } from 'react';
 import {
   Download,
   Upload,
-  LayoutGrid,
-  List,
   Clipboard,
   Search,
   X,
   Settings2,
-  Sun,
-  Moon,
   Trash2,
 } from 'lucide-react';
 import { ViewMode, SavedItem, ThemeMode } from '../types';
@@ -17,7 +13,6 @@ import type { FilterCategory } from './FilterBar';
 import { sound } from '../utils/sound';
 import { exportItemsToJson } from '../utils/storage';
 import { BrandMark } from './BrandMark';
-import { FolderAppIcon } from './FolderAppIcon';
 import { AccountMenu } from './AccountMenu';
 import type { CloudAccount } from '../hooks/useCloudAccount';
 
@@ -28,16 +23,16 @@ interface HeaderProps {
   onViewModeChange: (mode: ViewMode) => void;
   onImportItems: (items: SavedItem[]) => void;
   onDeleteAll: () => boolean;
-  isDark?: boolean;
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
-  onToggleTheme?: () => void;
   onReadClipboard: () => void;
   autoClipboard: boolean;
   onToggleAutoClipboard: () => Promise<void>;
   searchQuery: string;
   searchPlaceholder: string;
   onSearchChange: (query: string) => void;
+  onOpenSearch?: () => void;
+  collectionControls?: React.ReactNode;
   selectedFilter: FilterCategory;
   onNavigate: (filter: FilterCategory) => void;
   onOpenApps: () => void;
@@ -57,12 +52,11 @@ export const Header: React.FC<HeaderProps> = ({
   searchQuery,
   searchPlaceholder,
   onSearchChange,
-  selectedFilter,
+  onOpenSearch,
+  collectionControls,
   onNavigate,
-  isDark,
   themeMode,
   onThemeModeChange,
-  onToggleTheme,
   onOpenApps,
   onNotify,
 }) => {
@@ -94,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className={`mind-header ${items.length === 0 ? 'welcome-header' : ''}`}>
+    <header className="mind-header">
       <div className="mind-header-shell">
         <div className="mind-topbar">
           <a
@@ -114,88 +108,47 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </a>
 
-          {items.length > 0 && (
-            <nav className="mind-center-nav" aria-label="Collection sections">
-              <button
-                type="button"
-                aria-pressed={
-                  selectedFilter === 'all' && viewMode !== 'focus' && viewMode !== 'folders'
-                }
-                onClick={() => {
-                  sound.click();
-                  onNavigate('all');
-                  onViewModeChange('masonry');
-                }}
-              >
-                Everything
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedFilter === 'pinned' && viewMode !== 'focus' && viewMode !== 'folders'}
-                onClick={() => {
-                  sound.click();
-                  onNavigate('pinned');
-                  onViewModeChange('masonry');
-                }}
-              >
-                Pinned
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'folders'}
-                onClick={() => {
-                  sound.click();
-                  onViewModeChange('folders');
-                }}
-              >
-                Folders
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'focus'}
-                onClick={() => {
-                  sound.click();
-                  onViewModeChange('focus');
-                }}
-              >
-                Focus
-              </button>
-            </nav>
-          )}
-
-          <div className="mind-topbar-actions">
+          <nav className="mind-center-nav" aria-label="Collection sections">
             <button
               type="button"
-              data-apps-trigger="header"
+              aria-pressed={viewMode !== 'folders'}
               onClick={() => {
                 sound.click();
-                onOpenApps();
+                onNavigate('all');
+                onViewModeChange('masonry');
               }}
-              aria-haspopup="dialog"
-              className="mind-download-button"
             >
-              Download app
+              Home
             </button>
-
             <button
               type="button"
-              onClick={onReadClipboard}
-              aria-label="Inspect clipboard"
-              title="Inspect clipboard"
-              className="mind-icon-btn"
+              aria-pressed={viewMode === 'folders'}
+              onClick={() => {
+                sound.click();
+                onViewModeChange('folders');
+              }}
             >
-              <Clipboard aria-hidden="true" />
+              Folders
             </button>
+          </nav>
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="mind-icon-btn"
-            >
-              {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            </button>
+          <div className="mind-topbar-actions">
+            {onOpenSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  onOpenSearch();
+                }}
+                aria-label={searchPlaceholder.replace(/…$/, '')}
+                title={`${searchPlaceholder.replace(/…$/, '')} (/)`}
+                data-active={Boolean(searchQuery.trim())}
+                className="mind-search-trigger"
+              >
+                <Search aria-hidden="true" />
+                <kbd aria-hidden="true">/</kbd>
+              </button>
+            )}
 
             <button
               type="button"
@@ -211,58 +164,33 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {items.length > 0 && (
-          <div className="mind-search-bar">
-            <div className="mind-search">
-              <Search aria-hidden="true" />
-              <input
-                id="collection-search"
-                aria-label={searchPlaceholder.replace(/…$/, '')}
-                type="search"
-                value={searchQuery}
-                onChange={(event) => onSearchChange(event.target.value)}
-                placeholder={searchPlaceholder}
-              />
-              {searchQuery && (
-                <button type="button" aria-label="Clear search" onClick={() => onSearchChange('')}>
-                  <X />
-                </button>
+        {(collectionControls || searchQuery.trim()) && (
+            <div className="collection-controls-row">
+              {searchQuery.trim() && (
+                <span className="active-search-chip" role="status">
+                  <Search aria-hidden="true" />
+                  <span>{searchQuery.trim()}</span>
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      sound.click();
+                      onSearchChange('');
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </span>
               )}
-              {!searchQuery && <kbd aria-hidden="true">/</kbd>}
+              {collectionControls}
             </div>
-
-            {viewMode !== 'folders' && (
-              <div className="mind-header-actions">
-                <div className="mind-view-toggle" role="group" aria-label="View layout">
-                  {(
-                    [
-                      ['masonry', 'Grid', LayoutGrid],
-                      ['list', 'List', List],
-                      ['folders', 'Folders', FolderAppIcon],
-                    ] as const
-                  ).map(([mode, label, Icon]) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-label={label}
-                      aria-pressed={viewMode === mode}
-                      title={label}
-                      onClick={() => onViewModeChange(mode)}
-                    >
-                      <Icon />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
       </div>
 
       <div
         id={menuId}
         popover="auto"
-        className="mind-options"
+        className="mind-options anchored-dropdown"
         onToggle={(event) => {
           if (event.newState === 'closed') setConfirmDelete(false);
         }}
@@ -283,6 +211,7 @@ export const Header: React.FC<HeaderProps> = ({
           <label className="settings-row">
             <span>Appearance</span>
             <select
+              className="web-select"
               value={themeMode}
               onChange={(event) => {
                 sound.click();
@@ -329,6 +258,32 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             />
           </label>
+        </section>
+
+        <section className="settings-backups" aria-label="Tools">
+          <button
+            type="button"
+            className="settings-row"
+            popoverTarget={menuId}
+            popoverTargetAction="hide"
+            onClick={onReadClipboard}
+          >
+            <Clipboard aria-hidden="true" />
+            Inspect clipboard
+          </button>
+          {items.length > 0 && (
+            <button
+              type="button"
+              className="settings-row"
+              popoverTarget={menuId}
+              popoverTargetAction="hide"
+              aria-haspopup="dialog"
+              onClick={onOpenApps}
+            >
+              <Download aria-hidden="true" />
+              Download app
+            </button>
+          )}
         </section>
 
         <section className="settings-backups" aria-label="Backups">

@@ -15,9 +15,7 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
     <div className="welcome-inner">
       <div className="welcome-copy">
         <h1 className="welcome-headline">
-          Your collection
-          <br />
-          starts here.
+          Nothing saved yet.
         </h1>
         <p className="welcome-description">
           Save a link, note, credential, or image — synced cleanly across every screen.
@@ -53,20 +51,21 @@ export const CreativeEmptyView: React.FC<CreativeEmptyViewProps> = ({ account })
           </a>
         </nav>
       </div>
+
       <div className="welcome-space-art" aria-hidden="true">
         <img
           className="welcome-art-light"
-          src={`${import.meta.env.BASE_URL}welcome-web-light.webp`}
-          width="1408"
-          height="792"
+          src={`${import.meta.env.BASE_URL}welcome-web-light.webp?v=2`}
+          width="1344"
+          height="756"
           alt=""
           decoding="async"
         />
         <img
           className="welcome-art-dark"
-          src={`${import.meta.env.BASE_URL}welcome-web-dark.webp`}
-          width="1408"
-          height="792"
+          src={`${import.meta.env.BASE_URL}welcome-web-dark.webp?v=2`}
+          width="1344"
+          height="756"
           alt=""
           decoding="async"
         />

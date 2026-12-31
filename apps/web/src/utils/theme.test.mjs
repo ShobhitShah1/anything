@@ -6,6 +6,11 @@ import { test } from 'node:test';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const script = html.match(/<script id="theme-init">([\s\S]*?)<\/script>/)[1];
 
+test('the app boot does not paint marketing copy while JavaScript loads', () => {
+  assert.match(html, /<div id="root"><\/div>/);
+  assert.match(html, /<noscript>\s*<main\b[\s\S]*?Explore Anything[\s\S]*?<\/noscript>/);
+});
+
 test('the saved theme is applied before CSS and React, without a hard-coded dark shell', () => {
   for (const [saved, systemDark, expected] of [
     ['light', true, 'light'],

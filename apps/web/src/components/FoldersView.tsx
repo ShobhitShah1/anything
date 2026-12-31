@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
   Check,
   Folder as FolderIcon,
   FolderPlus,
+  Home,
   LayoutGrid,
   List,
   MoreHorizontal,
@@ -30,6 +31,7 @@ interface FoldersViewProps {
   onSelectFolder: (folderId: string | null) => void;
   onCreateFolder: (name: string, parentId?: string) => Folder;
   onRenameFolder: (folderId: string, name: string) => void;
+  onHomeVisibilityChange: (folderId: string, visible: boolean) => void;
   onDeleteFolder: (folderId: string) => void;
   onAssignItemsToFolder: (itemIds: string[], folderId: string) => void;
   onOpenNewInFolder: (folderId: string) => void;
@@ -41,6 +43,56 @@ interface FoldersViewProps {
   isDark: boolean;
 }
 
+type FolderSort = 'name' | 'saves' | 'recent';
+
+function getFolderTone(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash) % 4;
+}
+
+function getItemDomainLabel(item: SavedItem): string {
+  if (item.type === 'link') {
+    if (item.domain) return item.domain.replace(/^www\./i, '');
+    try {
+      return new URL(item.url).hostname.replace(/^www\./i, '');
+    } catch {
+      return 'Link';
+    }
+  }
+  if (item.type === 'code') return item.language || 'Code';
+  if (item.type === 'markdown') return 'Markdown';
+  if (item.type === 'x_post') return item.authorHandle ? `@${item.authorHandle.replace(/^@/, '')}` : 'X Post';
+  if (item.type === 'reddit_post') return item.subreddit || 'Reddit';
+  if (item.type === 'instagram_post') return item.handle ? `@${item.handle.replace(/^@/, '')}` : 'Instagram';
+  return 'Note';
+}
+
+function getFolderMetaSummary(saveCount: number, childCount: number, showOnHome?: boolean): string {
+  const parts: string[] = [];
+  if (saveCount === 0 && childCount === 0) {
+    parts.push('Empty');
+  } else {
+    parts.push(`${saveCount} ${saveCount === 1 ? 'save' : 'saves'}`);
+    if (childCount > 0) {
+      parts.push(`${childCount} ${childCount === 1 ? 'subfolder' : 'subfolders'}`);
+    }
+  }
+  if (showOnHome) parts.push('On Home');
+  return parts.join(' · ');
+}
+
+function getPreviewImages(saves: SavedItem[]): string[] {
+  const sources = saves
+    .flatMap((item) =>
+      item.type === 'image' ? imageSet(item).map((img) => img.url) : [itemImage(item)],
+    )
+    .filter((uri): uri is string => Boolean(uri));
+  return [...new Set(sources)].slice(0, 3);
+}
+
 export const FoldersView: React.FC<FoldersViewProps> = ({
   items,
   folders,
@@ -50,6 +102,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
   onSelectFolder,
   onCreateFolder,
   onRenameFolder,
+  onHomeVisibilityChange,
   onDeleteFolder,
   onAssignItemsToFolder,
   onOpenNewInFolder,
@@ -62,6 +115,8 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
 }) => {
   const query = searchQuery.trim().toLowerCase();
   const [folderLayout, setFolderLayout] = useState<'grid' | 'list'>('grid');
+  const [browserLayout, setBrowserLayout] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState<FolderSort>('name');
   const [formState, setFormState] = useState<{
     mode: 'create' | 'rename';
     folder?: Folder;
@@ -69,7 +124,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
   } | null>(null);
   const [folderNameInput, setFolderNameInput] = useState('');
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
-  const [menuFolderId, setMenuFolderId] = useState<string | null>(null);
+  const folderOptionsPrefix = useId();
   const [addingExisting, setAddingExisting] = useState(false);
   const [existingQuery, setExistingQuery] = useState('');
   const [pickedItemIds, setPickedItemIds] = useState<string[]>([]);
@@ -112,15 +167,43 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
     return map;
   }, [folders]);
 
-  const visibleFolders = useMemo(
-    () => folders
-      .filter((folder) =>
+  const lastActivityByFolder = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const folder of folders) {
+      map.set(folder.id, folder.createdAt || 0);
+    }
+    for (const item of items) {
+      if (!item.folderId) continue;
+      const prev = map.get(item.folderId) || 0;
+      if (item.createdAt > prev) map.set(item.folderId, item.createdAt);
+    }
+    return map;
+  }, [folders, items]);
+
+  const visibleFolders = useMemo(() => {
+    const filtered = folders.filter(
+      (folder) =>
         (activeFolder ? folder.parentId === activeFolder.id : !folder.parentId) &&
         (!query || folder.name.toLowerCase().includes(query)),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    [folders, activeFolder, query],
-  );
+    );
+    return filtered.sort((a, b) => {
+      if (sortBy === 'saves') {
+        const diff = (itemsByFolder.get(b.id)?.length || 0) - (itemsByFolder.get(a.id)?.length || 0);
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'recent') {
+        const diff = (lastActivityByFolder.get(b.id) || 0) - (lastActivityByFolder.get(a.id) || 0);
+        if (diff !== 0) return diff;
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [folders, activeFolder, query, sortBy, itemsByFolder, lastActivityByFolder]);
+
+  const collectionStats = useMemo(() => {
+    const topLevelCount = folders.filter((f) => !f.parentId).length;
+    const nestedCount = folders.length - topLevelCount;
+    const filedSavesCount = items.reduce((count, item) => (item.folderId ? count + 1 : count), 0);
+    return { topLevelCount, nestedCount, filedSavesCount };
+  }, [folders, items]);
 
   const folderItems = useMemo(() => {
     if (!activeFolder) return [];
@@ -145,13 +228,11 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
   const openCreate = (parentId?: string) => {
     setFormState({ mode: 'create', parentId });
     setFolderNameInput('');
-    setMenuFolderId(null);
   };
 
   const openRename = (folder: Folder) => {
     setFormState({ mode: 'rename', folder });
     setFolderNameInput(folder.name);
-    setMenuFolderId(null);
   };
 
   const submitForm = (e: React.FormEvent) => {
@@ -168,170 +249,350 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
     setFolderNameInput('');
   };
 
-  const renderFolderTile = (folder: Folder) => {
-    const saves = itemsByFolder.get(folder.id) || [];
-    const childCount = childCounts.get(folder.id) || 0;
-    const previewImages = saves
-      .flatMap((item) =>
-        item.type === 'image' ? imageSet(item).map((img) => img.url) : [itemImage(item)],
-      )
-      .filter((uri): uri is string => Boolean(uri))
-      .slice(0, 3);
-    const thought = saves.find((item) => item.type !== 'secret' && item.type !== 'credential');
+  const renderFolderActions = (folder: Folder) => (
+    <div className="folder-tile-actions">
+      <button
+        type="button"
+        aria-label={`Options for ${folder.name}`}
+        popoverTarget={`${folderOptionsPrefix}-${folder.id}`}
+        className="folder-tile-menu-trigger"
+      >
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
 
-    return (
-      <div key={folder.id} className="group relative flex flex-col">
+      <div
+        id={`${folderOptionsPrefix}-${folder.id}`}
+        popover="auto"
+        aria-label={`Options for ${folder.name}`}
+        className="folder-actions-menu anchored-dropdown"
+      >
         <button
           type="button"
+          popoverTarget={`${folderOptionsPrefix}-${folder.id}`}
+          popoverTargetAction="hide"
           onClick={() => {
             sound.click();
-            setMenuFolderId(null);
+            onHomeVisibilityChange(folder.id, folder.showOnHome !== true);
+          }}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer whitespace-nowrap"
+        >
+          <Home className="w-3.5 h-3.5 shrink-0" />
+          <span>{folder.showOnHome === true ? 'Remove from Home' : 'Add to Home'}</span>
+        </button>
+        <button
+          type="button"
+          popoverTarget={`${folderOptionsPrefix}-${folder.id}`}
+          popoverTargetAction="hide"
+          onClick={() => openRename(folder)}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer whitespace-nowrap"
+        >
+          <Pencil className="w-3.5 h-3.5 shrink-0" />
+          <span>Rename folder</span>
+        </button>
+        <button
+          type="button"
+          popoverTarget={`${folderOptionsPrefix}-${folder.id}`}
+          popoverTargetAction="hide"
+          onClick={() => setDeletingFolder(folder)}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-rose-500 hover:bg-rose-500/10 cursor-pointer whitespace-nowrap"
+        >
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Remove folder</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderFolderTile = (folder: Folder, index: number) => {
+    const saves = itemsByFolder.get(folder.id) || [];
+    const childCount = childCounts.get(folder.id) || 0;
+    const previewImages = getPreviewImages(saves);
+    const thought = saves.find((item) => item.type !== 'secret' && item.type !== 'credential');
+    const tone = getFolderTone(folder.id);
+    const indexLabel = String(index + 1).padStart(2, '0');
+    const hasImages = previewImages.length > 0;
+    const hasThought = !hasImages && Boolean(thought);
+    const hasNested = childCount > 0;
+    const stateClass = hasImages
+      ? 'is-media'
+      : hasThought
+        ? 'is-editorial'
+        : hasNested
+          ? 'is-nested'
+          : 'is-empty';
+
+    const excerpt = thought
+      ? (thought.type === 'code' ? thought.code : itemText(thought)) || getItemTitle(thought)
+      : '';
+
+    return (
+      <div key={folder.id} className={`folder-tile ${stateClass}`} data-tone={tone}>
+        <button
+          type="button"
+          className="folder-tile-open"
+          aria-labelledby={`${folderOptionsPrefix}-name-${folder.id}`}
+          aria-describedby={`${folderOptionsPrefix}-count-${folder.id}`}
+          onClick={() => {
+            sound.click();
             onSelectFolder(folder.id);
           }}
-          className="text-left w-full cursor-pointer"
         >
-          <div className="relative h-40">
-            {/* Folder tab */}
-            <div
-              className="absolute top-0 left-3 w-14 h-5 rounded-t-xl"
-              style={{ background: isDark ? '#1d2028' : '#e6e8ef' }}
-            />
-            <div
-              className="absolute top-2 left-1.5 right-1.5 bottom-1 rounded-2xl"
-              style={{ background: isDark ? '#191c23' : '#eceef4' }}
-            />
-            <div
-              className={`absolute top-4 inset-x-0 bottom-0 rounded-[18px] p-2.5 border flex gap-1.5 overflow-hidden transition-colors ${
-                isDark
-                  ? 'bg-[#16171b] border-zinc-800 group-hover:border-zinc-700'
-                  : 'bg-white border-[#dfe3e9] group-hover:border-[#bec6d5]'
-              }`}
-            >
-              {previewImages.length > 0 ? (
-                <>
-                  <img
-                    src={previewImages[0]}
-                    alt=""
-                    className="flex-1 min-w-0 h-full object-cover rounded-xl bg-zinc-100 dark:bg-zinc-900"
+          <span className="folder-folio" aria-hidden="true">
+            {hasImages && (
+              <span
+                className="folder-aura"
+                style={{ backgroundImage: `url("${previewImages[0]}")` }}
+              />
+            )}
+
+            <span className="folder-back">
+              <span className="folder-tab-row">
+                <span className="folder-tab-ear">
+                  <span className="folder-tab-index">{indexLabel}</span>
+                  {folder.showOnHome && <span className="folder-tab-dot" />}
+                </span>
+                <svg
+                  className="folder-tab-curve"
+                  viewBox="0 0 18 15"
+                  fill="none"
+                  focusable="false"
+                >
+                  <path
+                    d="M0 0C5.2 0 8.2 15 18 15H0V0Z"
+                    fill="currentColor"
                   />
-                  {previewImages.length > 1 && (
-                    <div className="w-[38%] flex flex-col gap-1.5">
-                      {previewImages.slice(1).map((uri, idx) => (
-                        <img
-                          key={idx}
-                          src={uri}
-                          alt=""
-                          className="flex-1 min-h-0 w-full object-cover rounded-lg bg-zinc-100 dark:bg-zinc-900"
-                        />
-                      ))}
-                    </div>
+                  <path
+                    d="M0 0.5C5.2 0.5 8.2 14.5 18 14.5"
+                    stroke="var(--folio-rim)"
+                    strokeWidth="1"
+                  />
+                </svg>
+              </span>
+              <span className="folder-back-body" />
+            </span>
+
+            {/* Peeking archival layers emerging from behind the front sleeve */}
+            <span className="folder-peeks">
+              {hasImages ? (
+                <>
+                  {previewImages.length >= 3 && (
+                    <span className="folder-peek-print is-far">
+                      <img src={previewImages[2]} alt="" loading="lazy" decoding="async" />
+                    </span>
                   )}
+                  {previewImages.length >= 2 ? (
+                    <span className="folder-peek-print is-mid">
+                      <img src={previewImages[1]} alt="" loading="lazy" decoding="async" />
+                    </span>
+                  ) : (
+                    <span className="folder-peek-slip is-ruled" />
+                  )}
+                  {hasNested && <span className="folder-peek-subtab" />}
                 </>
-              ) : thought ? (
-                <div className="flex-1 flex flex-col justify-center gap-2 p-2 overflow-hidden">
-                  <p className="font-serif text-[15px] leading-snug line-clamp-3 text-[var(--ink)]">
-                    {itemText(thought) || getItemTitle(thought)}
-                  </p>
-                  <div className="h-0.5 w-6 bg-[var(--line)]" />
-                </div>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center gap-2">
-                  <FolderAppIcon folder={folder} className="w-7 h-7" />
-                  <span className="text-[11px] text-[var(--muted)]">
-                    {childCount
-                      ? `${childCount} ${childCount === 1 ? 'subfolder' : 'subfolders'}`
-                      : saves.length
-                        ? 'Kept just for you'
-                        : 'Room for a good find'}
+              ) : hasThought ? (
+                <>
+                  {saves.length > 1 && <span className="folder-peek-slip is-back-sheet" />}
+                  {hasNested && <span className="folder-peek-subtab" />}
+                  <span className={`folder-peek-slip is-active-note${thought?.type === 'code' ? ' is-code' : ''}`}>
+                    <span className="folder-slip-kicker">
+                      {thought ? getItemDomainLabel(thought) : 'Note'}
+                    </span>
+                    <span className="folder-slip-lines" />
                   </span>
-                </div>
+                </>
+              ) : hasNested ? (
+                <>
+                  <span className="folder-peek-subfolder">
+                    <span className="folder-peek-subfolder-tab" />
+                  </span>
+                </>
+              ) : (
+                <span className="folder-peek-slip is-ruled" />
               )}
-            </div>
-          </div>
+            </span>
+
+            {/* Sculptural front matte pocket */}
+            <span className="folder-pocket">
+              {hasImages ? (
+                <span className="folder-pocket-media">
+                  <img src={previewImages[0]} alt="" loading="lazy" decoding="async" />
+                  <span className="folder-pocket-sheen" />
+                </span>
+              ) : hasThought && thought ? (
+                <span className={`folder-pocket-editorial${thought.type === 'code' ? ' is-code' : ''}`}>
+                  <span className="folder-editorial-kicker">
+                    {getItemDomainLabel(thought)}
+                  </span>
+                  <span className="folder-editorial-excerpt">
+                    {excerpt}
+                  </span>
+                  <span className="folder-editorial-rule" />
+                </span>
+              ) : (
+                <span className="folder-pocket-calm">
+                  <span className="folder-pocket-brand">
+                    <FolderAppIcon folder={folder} className="folder-pocket-brand-icon" />
+                  </span>
+                </span>
+              )}
+            </span>
+          </span>
+
+          <span className="folder-tile-caption">
+            <span
+              className="folder-tile-name"
+              id={`${folderOptionsPrefix}-name-${folder.id}`}
+              title={folder.name}
+            >
+              {folder.name}
+            </span>
+            <span className="folder-tile-count" id={`${folderOptionsPrefix}-count-${folder.id}`}>
+              {getFolderMetaSummary(saves.length, childCount, folder.showOnHome)}
+            </span>
+          </span>
         </button>
 
-        <div className="flex items-start justify-between gap-2 mt-2.5 px-1">
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              onSelectFolder(folder.id);
-            }}
-            className="min-w-0 flex-1 text-left cursor-pointer"
-          >
-            <h3 className="text-sm font-medium text-[var(--ink)] truncate">{folder.name}</h3>
-            <p className="text-[11px] text-[var(--muted)] mt-0.5">
-              {childCount ? `${childCount} ${childCount === 1 ? 'subfolder' : 'subfolders'} · ` : ''}
-              {saves.length} {saves.length === 1 ? 'find' : 'finds'}
-            </p>
-          </button>
+        {renderFolderActions(folder)}
+      </div>
+    );
+  };
 
-          <div className="relative">
-            <button
-              type="button"
-              aria-label={`Options for ${folder.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuFolderId((prev) => (prev === folder.id ? null : folder.id));
-              }}
-              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
+  const renderFolderListRow = (folder: Folder, index: number) => {
+    const saves = itemsByFolder.get(folder.id) || [];
+    const childCount = childCounts.get(folder.id) || 0;
+    const previewImages = getPreviewImages(saves);
+    const indexLabel = String(index + 1).padStart(2, '0');
 
-            {menuFolderId === folder.id && (
-              <div
-                className={`absolute right-0 bottom-full mb-1 w-40 rounded-xl border p-1 shadow-xl z-30 ${
-                  isDark
-                    ? 'bg-[#18181B] border-zinc-800 text-zinc-200'
-                    : 'bg-white border-zinc-200 text-zinc-800'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => openRename(folder)}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Rename folder</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    setDeletingFolder(folder);
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove folder</span>
-                </button>
-              </div>
+    return (
+      <div key={folder.id} className="folder-list-row">
+        <button
+          type="button"
+          className="folder-list-open"
+          aria-labelledby={`${folderOptionsPrefix}-name-${folder.id}`}
+          aria-describedby={`${folderOptionsPrefix}-count-${folder.id}`}
+          onClick={() => {
+            sound.click();
+            onSelectFolder(folder.id);
+          }}
+        >
+          <span className="folder-list-index">{indexLabel}</span>
+          <span className="folder-list-thumb" aria-hidden="true">
+            {previewImages[0] ? (
+              <img src={previewImages[0]} alt="" loading="lazy" decoding="async" />
+            ) : (
+              <FolderAppIcon folder={folder} className="w-5 h-5" />
             )}
-          </div>
-        </div>
+          </span>
+          <span className="folder-list-title-wrap">
+            <span
+              className="folder-tile-name"
+              id={`${folderOptionsPrefix}-name-${folder.id}`}
+              title={folder.name}
+            >
+              {folder.name}
+            </span>
+            {folder.showOnHome && <span className="folder-list-badge">Home</span>}
+          </span>
+          <span className="folder-list-meta" id={`${folderOptionsPrefix}-count-${folder.id}`}>
+            <span>
+              {saves.length} {saves.length === 1 ? 'save' : 'saves'}
+            </span>
+            <span className="folder-list-sub">
+              {childCount > 0
+                ? `${childCount} ${childCount === 1 ? 'subfolder' : 'subfolders'}`
+                : '—'}
+            </span>
+          </span>
+          <ArrowUpRight className="folder-list-arrow w-4 h-4" aria-hidden="true" />
+        </button>
+
+        {renderFolderActions(folder)}
       </div>
     );
   };
 
   return (
-    <div className="w-full space-y-6 pb-24">
+    <div className="folder-browser">
       {/* Top Bar */}
       {!activeFolder ? (
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={() => openCreate(undefined)}
-            className="mind-save-button"
-          >
-            <FolderPlus />
-            <span>New folder</span>
-          </button>
+        <div className="folder-browser-heading">
+          <div className="folder-browser-title">
+            <h1>Folders</h1>
+            {folders.length > 0 && (
+              <p className="folder-browser-summary">
+                {collectionStats.topLevelCount}{' '}
+                {collectionStats.topLevelCount === 1 ? 'folder' : 'folders'}
+                {collectionStats.nestedCount > 0 && ` · ${collectionStats.nestedCount} nested`}
+                {collectionStats.filedSavesCount > 0 &&
+                  ` · ${collectionStats.filedSavesCount} ${collectionStats.filedSavesCount === 1 ? 'save' : 'saves'}`}
+              </p>
+            )}
+          </div>
+
+          <div className="folder-browser-controls">
+            {folders.length > 1 && (
+              <div className="folder-sort-group" role="group" aria-label="Sort folders">
+                {([
+                  ['name', 'A–Z'],
+                  ['saves', 'Saves'],
+                  ['recent', 'Recent'],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={sortBy === key}
+                    onClick={() => {
+                      sound.click();
+                      setSortBy(key);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {folders.length > 0 && (
+              <div className="mind-view-toggle folder-layout-toggle" role="group" aria-label="Folder layout">
+                <button
+                  type="button"
+                  aria-label="Folder grid view"
+                  aria-pressed={browserLayout === 'grid'}
+                  onClick={() => {
+                    sound.click();
+                    setBrowserLayout('grid');
+                  }}
+                >
+                  <LayoutGrid />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Folder list view"
+                  aria-pressed={browserLayout === 'list'}
+                  onClick={() => {
+                    sound.click();
+                    setBrowserLayout('list');
+                  }}
+                >
+                  <List />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openCreate(undefined)}
+              className="mind-save-button"
+            >
+              <FolderPlus />
+              <span>New folder</span>
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="folder-detail">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               <button
                 type="button"
                 onClick={() => {
@@ -348,7 +609,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
                 <span>{activeFolder.parentId ? 'Parent folder' : 'All folders'}</span>
               </button>
 
-              <nav aria-label="Folder breadcrumbs" className="flex items-center gap-1.5 text-xs">
+              <nav aria-label="Folder breadcrumbs" className="flex flex-wrap min-w-0 items-center gap-1.5 text-xs">
                 <button
                   type="button"
                   onClick={() => onSelectFolder(null)}
@@ -362,14 +623,14 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectFolder(crumb.id)}
-                      className={`inline-flex items-center gap-1.5 cursor-pointer ${
+                      className={`inline-flex min-w-0 items-center gap-1.5 text-left cursor-pointer ${
                         idx === breadcrumbs.length - 1
                           ? 'font-semibold text-[var(--ink)]'
                           : 'text-[var(--muted)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <FolderAppIcon folder={crumb} className="w-3.5 h-3.5" />
-                      <span>{crumb.name}</span>
+                      <span className="wrap-anywhere">{crumb.name}</span>
                     </button>
                   </React.Fragment>
                 ))}
@@ -418,15 +679,25 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
             </div>
           </div>
 
+          <label className="folder-home-setting">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={activeFolder.showOnHome === true}
+              onChange={(event) => onHomeVisibilityChange(activeFolder.id, event.target.checked)}
+            />
+            Show on Home
+          </label>
+
           {/* Subfolders Section */}
           {visibleFolders.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)]">
                   Subfolders · {visibleFolders.length}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+              <div className="folder-grid">
                 {visibleFolders.map(renderFolderTile)}
               </div>
             </div>
@@ -467,14 +738,10 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
             </div>
           </div>
 
-          {folderItems.length === 0 && query ? (
-            <p className="py-10 text-center text-sm text-[var(--muted)]">No matching saves in this folder.</p>
-          ) : folderItems.length === 0 ? (
-            <div className="text-center py-14 space-y-3 border border-dashed border-[var(--line)] rounded-2xl">
-              <p className="font-serif text-2xl text-[var(--ink)]">A place for your next find.</p>
-              <p className="text-xs text-[var(--muted)] max-w-sm mx-auto">
-                Save a find here, add existing items, or create a subfolder to keep related things together.
-              </p>
+          {folderItems.length === 0 ? (
+            <div className="collection-no-results">
+              <h2>{query ? 'No matching saves' : 'No saves in this folder yet'}</h2>
+              {query && <button type="button" onClick={onClearSearch}>Clear search</button>}
             </div>
           ) : folderLayout === 'list' ? (
             <ListView
@@ -505,24 +772,43 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
         </div>
       )}
 
-      {/* Top-Level Folders Grid */}
+      {/* Top-Level Folders Collection */}
       {!activeFolder && (
         <>
           {visibleFolders.length === 0 ? (
             <div className="collection-no-results">
-              <h2>{query ? 'No folders named that.' : 'Good finds belong together.'}</h2>
-              <p>
-                {query
-                  ? 'Try another word, or create a new folder.'
-                  : 'Create a folder for a project, a place, or something you love.'}
-              </p>
+              <h2>{query ? 'No matching folders' : 'No folders yet'}</h2>
               <button type="button" onClick={() => (query ? onClearSearch() : openCreate(undefined))}>
                 {query ? 'Clear search' : 'Create a folder'}
               </button>
             </div>
+          ) : browserLayout === 'list' ? (
+            <div className="folder-list" role="list">
+              {visibleFolders.map(renderFolderListRow)}
+            </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 items-start">
-              {visibleFolders.map((folder) => renderFolderTile(folder))}
+            <div className="folder-grid">
+              {visibleFolders.map(renderFolderTile)}
+              {!query && (
+                <button
+                  type="button"
+                  className="folder-tile folder-new-slot"
+                  onClick={() => {
+                    sound.click();
+                    openCreate(undefined);
+                  }}
+                >
+                  <span className="folder-new-folio" aria-hidden="true">
+                    <span className="folder-new-tab" />
+                    <span className="folder-new-body">
+                      <span className="folder-new-plus">
+                        <Plus className="w-4 h-4" strokeWidth={1.6} />
+                      </span>
+                      <span className="folder-new-label">New folder</span>
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
+import Image from 'react-native-fast-image';
 import { BlurTargetView } from 'expo-blur';
 import { AnimatedFastImage, photoTransition } from '../components/adaptive-image';
 import { File, Paths } from 'expo-file-system';
@@ -22,6 +23,10 @@ import { ArrowUpRight, Crown, LogOut, Share2, Trash2 } from 'lucide-react-native
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.anything.mobile';
 const ABOUT_URL = 'https://anything.universallabs.space/about/';
+const EVERYSPEND_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.holdmint';
+const EVERYSPEND_SITE_URL = 'https://everyspend.universallabs.space/';
+const EVERYSPEND_ICON_URL =
+  'https://play-lh.googleusercontent.com/X2fANmAEafI0nKBa4zuQIPKlpdABHVa6U1u2ApX5ywHZNSvoJRy02vW0XzPbgmLxT67emrMwj4QOtUWV2OG-3A=w240-h480';
 const SHARE_MESSAGE = 'Save links and notes with Anything and find them again.';
 const ANDROID_SHARE_URL = `${PLAY_STORE_URL}&referrer=utm_source%3Dapp_share%26utm_medium%3Dreferral`;
 
@@ -149,6 +154,7 @@ export default function Settings() {
   const state = useCollection();
   const { data, user, colors } = state;
   const [deleting, setDeleting] = useState(false);
+  const [everySpendIconFailed, setEverySpendIconFailed] = useState(false);
   const rowGroupStyle = {
     backgroundColor: colors.paper,
     borderRadius: radius.group,
@@ -515,6 +521,66 @@ export default function Settings() {
             </Text>
           </Pressable>
         </View>
+        <Section title="Also from Universal Labs">
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="EverySpend. Track expenses and plan budgets."
+            accessibilityHint={
+              Platform.OS === 'android' ? 'Opens Google Play' : 'Opens the website'
+            }
+            onPress={() =>
+              void run(() => {
+                haptic.tap();
+
+                return openLink(
+                  Platform.OS === 'android' ? EVERYSPEND_PLAY_URL : EVERYSPEND_SITE_URL,
+                );
+              })
+            }
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.lg,
+              paddingHorizontal: space.lg,
+              paddingVertical: space.md,
+              borderRadius: radius.group,
+              backgroundColor: pressed ? colors.soft : colors.paper,
+            })}
+          >
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text
+                allowFontScaling={false}
+                style={{ color: colors.ink, fontSize: 15, lineHeight: 21 }}
+              >
+                EverySpend
+              </Text>
+              <Text
+                allowFontScaling={false}
+                style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}
+              >
+                Track expenses and plan budgets.
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                <Text
+                  allowFontScaling={false}
+                  style={{ ...type.small, color: colors.accent, fontWeight: '600' }}
+                >
+                  {Platform.OS === 'android' ? 'Google Play' : 'Visit site'}
+                </Text>
+                <ArrowUpRight size={16} color={colors.accent} strokeWidth={1.75} />
+              </View>
+            </View>
+            {!everySpendIconFailed && (
+              <Image
+                accessible={false}
+                source={{ uri: EVERYSPEND_ICON_URL, cache: 'web', priority: 'low' }}
+                objectFit="contain"
+                onError={() => setEverySpendIconFailed(true)}
+                style={{ width: 68, height: 68, borderRadius: 34 }}
+              />
+            )}
+          </Pressable>
+        </Section>
       </ScrollView>
       <DeleteSheet
         open={deleting}

@@ -231,16 +231,6 @@
   font-size: 24px;
   font-weight: 600;
 }
-.capture-fields textarea:focus-visible,
-.capture-fields input:focus-visible {
-  outline: none;
-  border-color: #89867e;
-}
-.capture-fields #capture-title:focus-visible {
-  outline: none;
-  box-shadow: none;
-  background-color: transparent;
-}
 @media (max-width: 767px) {
   .capture-screen {
     margin: 12px auto;
@@ -267,10 +257,6 @@
 .capture-footer {
   position: relative;
   z-index: 10;
-}
-.capture-screen button:focus-visible {
-  outline: 2px solid #67645e;
-  outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
   .capture-screen * {
@@ -300,9 +286,6 @@
   border-radius: 12px;
   background: #ffffff;
   color: #89867e;
-}
-.capture-url-field:focus-within {
-  border-color: #807d75;
 }
 .capture-url-field input {
   width: 100%;
@@ -512,13 +495,6 @@
   line-height: 1.7;
   resize: vertical;
 }
-.capture-note-composer:focus-within {
-  border-color: #52525b;
-}
-.capture-note-composer #capture-note-content:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
 .capture-tags {
   color: #807d75;
 }
@@ -534,12 +510,4 @@
   .capture-note-composer {
     padding: 20px;
   }
-}
-
-.collection-controls button:focus-visible,
-.collection-controls select:focus-visible,
-[data-folder-menu] button:focus-visible,
-[data-folder-menu] input:focus-visible {
-  outline: 2px solid #807d75;
-  outline-offset: 3px;
 }

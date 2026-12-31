@@ -103,7 +103,7 @@ export function AccountMenu({ account }: { account: CloudAccount }) {
           </>
         )}
       </button>
-      <div id={id} popover="auto" className="account-panel">
+      <div id={id} popover="auto" className="account-panel anchored-dropdown">
         <div className="account-panel-heading">
           <span>{account.user ? 'Account' : 'Welcome to Anything'}</span>
           <button

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react';
 import { useIsPresent } from 'framer-motion';
 import { useCardExpansion } from '../hooks/useCardExpansion';
 import {
@@ -20,6 +20,15 @@ import {
   Trash2,
   RefreshCw,
   Edit3,
+  FileText,
+  Code2,
+  FileCode2,
+  Lock,
+  KeyRound,
+  Globe,
+  MessageSquare,
+  ChevronDown,
+  Hash,
 } from 'lucide-react';
 import { ItemType, SavedItem, Folder, ChecklistItem } from '../types';
 import { sound } from '../utils/sound';
@@ -120,6 +129,8 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
   editingItem = null,
 }) => {
   const present = useIsPresent();
+  const typeMenuId = useId();
+  const tagsMenuId = useId();
   const [type, setType] = useState<ItemType>(editingItem?.type ?? initialType);
   const [title, setTitle] = useState(editingItem?.title ?? initialTitle);
   const [content, setContent] = useState(initialContent);
@@ -171,7 +182,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
   const previewVersion = useRef(0);
   const captureDialogRef = useRef<HTMLDialogElement>(null);
   const capturePanelRef = useRef<HTMLDivElement>(null);
-  useCardExpansion(capturePanelRef, 'capture', 'data-capture-source', true);
+  useCardExpansion(capturePanelRef, undefined, 'data-capture-source', false);
   const [formError, setFormError] = useState('');
   const [markdownTab, setMarkdownTab] = useState<'write' | 'render'>('write');
 
@@ -969,17 +980,17 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, present, onClose, handleSubmit]);
 
-  const typeOptions: { id: ItemType; label: string }[] = [
-    { id: 'note', label: 'Note' },
-    { id: 'link', label: 'Link' },
-    { id: 'image', label: 'Image' },
-    { id: 'code', label: 'Code' },
-    { id: 'markdown', label: 'Markdown' },
-    { id: 'secret', label: 'Secret' },
-    { id: 'credential', label: 'Credential' },
-    { id: 'x_post', label: 'X Post' },
-    { id: 'reddit_post', label: 'Reddit' },
-    { id: 'instagram_post', label: 'Instagram' },
+  const typeOptions: { id: ItemType; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }[] = [
+    { id: 'note', label: 'Note', icon: FileText },
+    { id: 'link', label: 'Link', icon: Link2 },
+    { id: 'image', label: 'Image', icon: ImageIcon },
+    { id: 'code', label: 'Code', icon: Code2 },
+    { id: 'markdown', label: 'Markdown', icon: FileCode2 },
+    { id: 'secret', label: 'Secret', icon: Lock },
+    { id: 'credential', label: 'Login', icon: KeyRound },
+    { id: 'x_post', label: 'X', icon: Globe },
+    { id: 'reddit_post', label: 'Reddit', icon: MessageSquare },
+    { id: 'instagram_post', label: 'IG', icon: ImageIcon },
   ];
 
   const currentFolder = folders.find((f) => f.id === selectedFolderId);
@@ -991,6 +1002,9 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
     const contextTags = suggestClipboardTags(content);
     return [...new Set([...contextTags, ...SUGGESTED_TAGS])];
   }, [content]);
+
+  const activeTypeOption = typeOptions.find((o) => o.id === type) || typeOptions[0];
+  const ActiveTypeIcon = activeTypeOption.icon;
 
   return (
     <dialog
@@ -1012,15 +1026,60 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
       <div
         ref={capturePanelRef}
         inert={!present}
-        style={{ transformOrigin: '0 0' }}
         className={`capture-screen ${type === 'link' || type === 'x_post' ? 'capture-link-screen' : ''}`}
       >
         <div className="capture-editor">
           <div className="capture-header">
             <div className="capture-title-block">
-              <h2 id="capture-heading">{editingItem ? 'Edit save' : 'Save something'}</h2>
+              <h2 id="capture-heading" className="sr-only">
+                {editingItem ? 'Edit save' : `New ${activeTypeOption.label}`}
+              </h2>
+              <button
+                type="button"
+                popoverTarget={typeMenuId}
+                className="capture-type-trigger"
+                aria-haspopup="menu"
+                aria-label={`Save type: ${activeTypeOption.label}`}
+              >
+                <ActiveTypeIcon size={14} aria-hidden="true" />
+                <span>{activeTypeOption.label}</span>
+                <ChevronDown size={13} className="capture-chevron" aria-hidden="true" />
+              </button>
+
+              <div
+                id={typeMenuId}
+                popover="auto"
+                role="menu"
+                aria-label="Choose save type"
+                className="capture-type-popover anchored-dropdown-start"
+              >
+                {typeOptions.map((option) => {
+                  const Icon = option.icon;
+                  const active = type === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      popoverTarget={typeMenuId}
+                      popoverTargetAction="hide"
+                      onClick={() => {
+                        sound.click();
+                        setType(option.id);
+                        setMobileTab('editor');
+                      }}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{option.label}</span>
+                      {active && <Check size={13} className="ml-auto opacity-75" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+
               {autoDetectedBadge && (
-                <span className="capture-detected-type">Detected {autoDetectedBadge}</span>
+                <span className="capture-detected-type">{autoDetectedBadge}</span>
               )}
             </div>
 
@@ -1036,18 +1095,17 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                   <Clipboard size={15} />
                 </button>
               )}
-              {type !== 'link' && type !== 'x_post' && (
+              {type !== 'link' && type !== 'x_post' && (content.trim() || title.trim() || images.length > 0 || mobileTab === 'preview') && (
                 <button
                   type="button"
                   onClick={() => setMobileTab(mobileTab === 'editor' ? 'preview' : 'editor')}
-                  aria-label={mobileTab === 'preview' ? 'Edit memory' : 'Preview memory'}
-                  title={mobileTab === 'preview' ? 'Edit memory' : 'Preview memory'}
+                  aria-label={mobileTab === 'preview' ? 'Edit' : 'Preview'}
+                  title={mobileTab === 'preview' ? 'Edit' : 'Preview'}
                   aria-pressed={mobileTab === 'preview'}
                   aria-controls="capture-live-preview"
                   className="capture-preview-toggle"
                 >
                   {mobileTab === 'preview' ? <Edit3 size={14} /> : <Eye size={14} />}
-                  <span>{mobileTab === 'preview' ? 'Edit' : 'Preview'}</span>
                 </button>
               )}
 
@@ -1063,24 +1121,6 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
-          </div>
-
-          <div className="capture-type-row">
-            <div className="capture-type-options" role="group" aria-label="Save type">
-              {typeOptions.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={type === option.id}
-                  onClick={() => {
-                    setType(option.id);
-                    setMobileTab('editor');
-                  }}
-                >
-                  <span>{option.label}</span>
-                </button>
-              ))}
             </div>
           </div>
 
@@ -1704,7 +1744,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                           aria-label="Syntax language"
                           value={codeLanguage}
                           onChange={(e) => setCodeLanguage(e.target.value)}
-                          className={`text-xs px-2.5 py-1 rounded-lg border bg-transparent focus:outline-none cursor-pointer ${
+                          className={`web-select text-xs ${
                             isDark ? 'border-zinc-800 text-zinc-300' : 'border-zinc-200 text-zinc-800'
                           }`}
                         >
@@ -1907,32 +1947,9 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                         rows={4}
                         value={content}
                         onChange={(e) => handleContentChange(e.target.value)}
-                        placeholder="Write a note or paste a link…"
+                        placeholder="Write anything, or drop a link…"
                       />
                     )}
-
-                    <div className="capture-note-actions">
-                      <label>
-                        <ImageIcon aria-hidden="true" />
-                        <span>Attach images</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          aria-label="Attach images"
-                          onChange={(event) => void handleImageFiles(event)}
-                          className="sr-only"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        aria-pressed={isChecklistMode}
-                        onClick={() => setIsChecklistMode(!isChecklistMode)}
-                      >
-                        <CheckSquare aria-hidden="true" />
-                        <span>Checklist</span>
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
@@ -2063,38 +2080,91 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-                Your item will look like this in the collection.
+                Preview
               </p>
             </div>
-            <aside className="capture-organize" aria-label="Organize save">
-              <div className="capture-organize-section">
-                <h3>Folder</h3>
-                <FolderDropdown
-                  folders={folders}
-                  selectedFolderId={selectedFolderId}
-                  onSelectFolder={(id) => setSelectedFolderId(id || undefined)}
-                  onCreateFolder={onCreateFolder}
-                  isDark={isDark}
-                  emptyLabel="No folder"
-                  className="capture-folder-picker"
-                />
-                <button
-                  type="button"
-                  className="capture-pin-button"
-                  onClick={() => {
-                    sound.pin();
-                    setIsPinned(!isPinned);
-                  }}
-                  aria-pressed={isPinned}
-                >
-                  <Pin className={isPinned ? 'fill-current' : undefined} aria-hidden="true" />
-                  <span>Pin to top</span>
-                  {isPinned && <Check aria-hidden="true" />}
-                </button>
-              </div>
+          </div>
 
-              <div className="capture-organize-section capture-tags">
-                <h3>Tags</h3>
+          {formError && (
+            <p role="alert" className="capture-error px-6 pb-2 text-xs text-rose-500">
+              {formError}
+            </p>
+          )}
+
+          <div className="capture-footer">
+            <div className="capture-dock-tools">
+              {type === 'note' && (
+                <>
+                  <label className="capture-tool-icon" title="Attach images" aria-label="Attach images">
+                    <ImageIcon size={16} aria-hidden="true" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      aria-label="Attach images"
+                      onChange={(event) => void handleImageFiles(event)}
+                      className="sr-only"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="capture-tool-icon"
+                    title="Checklist"
+                    aria-label="Checklist"
+                    aria-pressed={isChecklistMode}
+                    onClick={() => {
+                      sound.click();
+                      setIsChecklistMode(!isChecklistMode);
+                    }}
+                  >
+                    <CheckSquare size={16} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+
+              <FolderDropdown
+                folders={folders}
+                selectedFolderId={selectedFolderId}
+                onSelectFolder={(id) => setSelectedFolderId(id || undefined)}
+                onCreateFolder={onCreateFolder}
+                isDark={isDark}
+                emptyLabel="Folder"
+                className="capture-folder-picker capture-dock-folder"
+              />
+
+              <button
+                type="button"
+                className="capture-tool-icon"
+                title={isPinned ? 'Unpin' : 'Pin'}
+                aria-label={isPinned ? 'Unpin save' : 'Pin save'}
+                aria-pressed={isPinned}
+                onClick={() => {
+                  sound.pin();
+                  setIsPinned(!isPinned);
+                }}
+              >
+                <Pin size={15} className={isPinned ? 'fill-current' : undefined} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                popoverTarget={tagsMenuId}
+                className="capture-tool-icon capture-tags-trigger"
+                title="Tags"
+                aria-label="Tags"
+                data-has-tags={tags.length > 0}
+              >
+                <Hash size={15} aria-hidden="true" />
+                {tags.length > 0 && <span className="capture-tag-badge">{tags.length}</span>}
+              </button>
+
+              <div
+                id={tagsMenuId}
+                popover="auto"
+                role="dialog"
+                aria-label="Manage tags"
+                className="capture-tags-popover anchored-dropdown-up"
+              >
                 <div className="capture-tag-entry">
                   <input
                     type="text"
@@ -2106,7 +2176,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                         handleAddTag(tagInput);
                       }
                     }}
-                    placeholder="Add a tag"
+                    placeholder="Add tag…"
                     aria-label="Add tags"
                   />
                   <button
@@ -2115,7 +2185,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                     disabled={!tagInput.trim()}
                     onClick={() => handleAddTag(tagInput)}
                   >
-                    <Plus aria-hidden="true" />
+                    <Plus size={14} aria-hidden="true" />
                   </button>
                 </div>
                 {tags.length > 0 && (
@@ -2128,44 +2198,34 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
                           aria-label={`Remove tag ${tag}`}
                           onClick={() => handleRemoveTag(tag)}
                         >
-                          <X aria-hidden="true" />
+                          <X size={12} aria-hidden="true" />
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                <details className="capture-tag-suggestions">
-                  <summary>Suggested tags</summary>
-                  <div className="capture-tag-list">
-                    {dynamicTagSuggestions.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => handleAddTag(tag)}
-                        disabled={tags.includes(tag)}
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                  </div>
-                </details>
+                <div className="capture-tag-list capture-tag-quick">
+                  {dynamicTagSuggestions.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => handleAddTag(tag)}
+                      disabled={tags.includes(tag)}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </aside>
-          </div>
+            </div>
 
-          {formError && (
-            <p role="alert" className="capture-error py-2 text-sm text-rose-700">
-              {formError}
-            </p>
-          )}
-          <div className="capture-footer">
             <button
               type="button"
               onClick={() => handleSubmit()}
               disabled={!canSubmit}
               className="capture-save-button"
             >
-              {editingItem ? 'Save changes' : 'Save memory'}
+              {editingItem ? 'Update' : 'Save'}
             </button>
           </div>
         </div>

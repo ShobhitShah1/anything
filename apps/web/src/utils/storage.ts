@@ -172,7 +172,7 @@ export function loadFolders(): Folder[] {
     if (!Array.isArray(parsed)) return DEFAULT_FOLDERS;
     // Upgrade legacy default folders if present
     const legacyIds = new Set(['folder-skills', 'folder-tech', 'folder-design', 'folder-read']);
-    if (parsed.length > 0 && parsed.every((f) => legacyIds.has(f.id))) {
+    if (parsed.length > 0 && parsed.every((f) => legacyIds.has(f.id) && f.showOnHome === undefined)) {
       saveFolders(DEFAULT_FOLDERS);
       return DEFAULT_FOLDERS;
     }
